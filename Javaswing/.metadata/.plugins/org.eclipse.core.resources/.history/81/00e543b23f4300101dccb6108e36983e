@@ -1,0 +1,87 @@
+package JFrame;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+public class DAO {
+    private Connection conn;
+    
+    public DAO() {
+        try {
+            Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
+            conn = DriverManager.getConnection(
+                "jdbc:sqlserver://localhost:1433;databaseName=Hoa;user=sa;password=1102;encrypt=true;trustServerCertificate=true");
+            System.out.println("Kết nối thành công!");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+    
+    // Thêm hoa vào database - SỬA TÊN CỘT Ở ĐÂY
+    public boolean addFlower(String tenHoa, int gia) {
+        String sql = "INSERT INTO dbo.CSDL (txtTenHoa, txtGia) VALUES (?, ?)";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, tenHoa);
+            stmt.setInt(2, gia);
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+    
+    // Lấy danh sách hoa từ database - SỬA TÊN CỘT Ở ĐÂY
+    public List<Flower> getAllFlowers() {
+        List<Flower> flowers = new ArrayList<>();
+        String sql = "SELECT txtTenHoa, txtGia FROM dbo.CSDL";
+        try (PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+            
+            while (rs.next()) {
+                flowers.add(new Flower(
+                    rs.getString("txtTenHoa"),
+                    rs.getInt("txtGia")
+                ));
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return flowers;
+    }
+
+    
+    // Xóa hoa từ database - SỬA TÊN CỘT Ở ĐÂY
+    public boolean deleteFlower(String tenHoa) {
+        String sql = "DELETE FROM dbo.CSDL WHERE txtTenHoa = ?";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, tenHoa);
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+    
+    public static class Flower {
+        private String tenHoa;
+        private int gia;
+        
+        public Flower(String tenHoa, int gia) {
+            this.tenHoa = tenHoa;
+            this.gia = gia;
+        }
+        
+        public String getTenHoa() {
+            return tenHoa;
+        }
+        
+        public int getGia() {
+            return gia;
+        }
+    }
+}

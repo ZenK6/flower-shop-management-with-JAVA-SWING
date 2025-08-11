@@ -1,0 +1,130 @@
+// File: JFrame/MenuFrame.java (UPDATED)
+package JFrame;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+public class MenuFrame extends JFrame {
+
+    private static final Logger LOGGER = Logger.getLogger(MenuFrame.class.getName());
+
+    public MenuFrame() {
+        super("Flower Shop Management System");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE); // Đóng toàn bộ ứng dụng khi đóng MenuFrame
+        setSize(600, 400);
+        setLocationRelativeTo(null);
+        setResizable(false);
+        getContentPane().setBackground(new Color(230, 255, 230)); // Màu nền nhẹ nhàng
+
+        setLayout(new BorderLayout());
+
+        JLabel titleLabel = new JLabel("HỆ THỐNG QUẢN LÝ CỬA HÀNG HOA", SwingConstants.CENTER);
+        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 24));
+        titleLabel.setForeground(new Color(0, 100, 0)); // Màu xanh lá cây đậm
+        titleLabel.setBorder(BorderFactory.createEmptyBorder(20, 0, 30, 0));
+        add(titleLabel, BorderLayout.NORTH);
+
+        // Thay đổi GridLayout để phù hợp với 4 nút
+        // Từ 3 hàng thành 4 hàng
+        JPanel buttonPanel = new JPanel();
+        buttonPanel.setLayout(new GridLayout(4, 1, 15, 15)); // 4 hàng, 1 cột, khoảng cách 15px
+        buttonPanel.setBorder(BorderFactory.createEmptyBorder(0, 50, 50, 50));
+        buttonPanel.setBackground(new Color(230, 255, 230));
+
+        // Nút mới cho InfoFrame
+        JButton btnManageFlowers = createMenuButton("Quản Lý Tiệm Hoa"); // Nút mới
+        JButton btnOrder = createMenuButton("Quản Lý Đơn Hàng");
+        JButton btnReport = createMenuButton("Báo Cáo Thống Kê");
+        JButton btnExit = createMenuButton("Thoát Ứng Dụng");
+
+        // Thêm các nút vào panel
+        buttonPanel.add(btnManageFlowers); // Thêm nút mới đầu tiên
+        buttonPanel.add(btnOrder);
+        buttonPanel.add(btnReport);
+        buttonPanel.add(btnExit);
+
+        add(buttonPanel, BorderLayout.CENTER);
+
+        // --- Action Listeners ---
+        // ActionListener cho nút "Quản Lý Tiệm Hoa"
+        btnManageFlowers.addActionListener(e -> {
+            dispose(); // Đóng MenuFrame hiện tại
+            new InfoFrame().setVisible(true); // Mở InfoFrame mới
+        });
+
+        btnOrder.addActionListener(e -> {
+            dispose(); // Đóng MenuFrame
+            new OrderFrame().setVisible(true); // Mở OrderFrame mới
+        });
+
+        btnReport.addActionListener(e -> {
+            JOptionPane.showMessageDialog(this, "Chức năng báo cáo đang được phát triển!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+        });
+
+        btnExit.addActionListener(e -> {
+            int confirm = JOptionPane.showConfirmDialog(this,
+                    "Bạn có chắc chắn muốn thoát ứng dụng không?",
+                    "Xác nhận thoát", JOptionPane.YES_NO_OPTION);
+            if (confirm == JOptionPane.YES_OPTION) {
+                // Đóng kết nối database khi ứng dụng thoát hẳn
+                // Đảm bảo DAO.getInstance() là Singleton và closeConnection() được gọi đúng
+                if (DAO.getInstance() != null) {
+                    DAO.getInstance().closeConnection();
+                }
+                LOGGER.info("Ứng dụng đã đóng.");
+                System.exit(0);
+            }
+        });
+
+        // Đảm bảo đóng kết nối khi cửa sổ MenuFrame đóng
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                if (DAO.getInstance() != null) {
+                    DAO.getInstance().closeConnection();
+                }
+                LOGGER.info("MenuFrame đang đóng, kết nối database cũng đã đóng.");
+                super.windowClosing(e);
+            }
+        });
+    }
+
+    private JButton createMenuButton(String text) {
+        JButton button = new JButton(text);
+        button.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        button.setBackground(new Color(102, 187, 106)); // Màu xanh lá cây đẹp
+        button.setForeground(Color.WHITE);
+        button.setFocusPainted(false);
+        button.setBorder(BorderFactory.createEmptyBorder(15, 30, 15, 30));
+        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        button.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseEntered(java.awt.event.MouseEvent evt) {
+                button.setBackground(new Color(76, 175, 80)); // Màu đậm hơn khi hover
+            }
+            public void mouseExited(java.awt.event.MouseEvent evt) {
+                button.setBackground(new Color(102, 187, 106));
+            }
+        });
+        return button;
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                // Thiết lập Look and Feel
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            // Mở kết nối database lần đầu khi ứng dụng khởi chạy
+            // DAO.getInstance().getConnection(); // Không cần gọi rõ ràng ở đây nếu DAO quản lý kết nối tự động hoặc được gọi bởi các frame khác
+            new MenuFrame().setVisible(true);
+        });
+    }
+}

@@ -1,0 +1,43 @@
+// File: JFrame/DAO.java
+package JFrame;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Date;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javax.swing.JOptionPane;
+
+public class DAO {
+    private static DAO instance;
+    private Connection connection;
+
+    // ... (các thông tin kết nối và lớp Flower, Order, Employee, Promotion giữ nguyên) ...
+
+    // Constructor private để ngăn việc tạo instance từ bên ngoài.
+    private DAO() { // ĐÃ SỬA THÀNH PRIVATE LẠI
+    }
+
+    // Phương thức để lấy instance duy nhất của DAO (Singleton Pattern)
+    public static DAO getInstance() {
+        if (instance == null) {
+            synchronized (DAO.class) {
+                if (instance == null) {
+                    instance = new DAO();
+                }
+            }
+        }
+        return instance;
+    }
+
+    // ... (các phương thức getConnection, addFlower, getAllFlowers, deleteFlower,
+    // getAllOrders, addOrder, deleteOrder, getAllEmployees, addEmployee, updateEmployee,
+    // deleteEmployee, authenticateUser, getAllPromotions, addPromotion, updatePromotion,
+    // deletePromotion, closeConnection, showError giữ nguyên như bạn đã cung cấp) ...
+}

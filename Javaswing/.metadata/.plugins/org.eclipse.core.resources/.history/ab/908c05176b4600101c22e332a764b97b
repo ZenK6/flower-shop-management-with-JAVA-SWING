@@ -1,0 +1,137 @@
+// File: JFrame/MenuFrame.java (UPDATED)
+package JFrame;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+public class MenuFrame extends JFrame {
+
+    private static final Logger LOGGER = Logger.getLogger(MenuFrame.class.getName());
+
+    public MenuFrame() {
+        super("Flower Shop Management System");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE); // Đóng toàn bộ ứng dụng khi đóng MenuFrame
+        setSize(600, 450); // Tăng chiều cao để chứa thêm nút
+        setLocationRelativeTo(null);
+        setResizable(false);
+        getContentPane().setBackground(new Color(230, 255, 230)); // Màu nền nhẹ nhàng
+
+        setLayout(new BorderLayout());
+
+        JLabel titleLabel = new JLabel("HỆ THỐNG QUẢN LÝ CỬA HÀNG HOA", SwingConstants.CENTER);
+        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 24));
+        titleLabel.setForeground(new Color(0, 100, 0)); // Màu xanh lá cây đậm
+        titleLabel.setBorder(BorderFactory.createEmptyBorder(20, 0, 30, 0));
+        add(titleLabel, BorderLayout.NORTH);
+
+        // Thay đổi GridLayout để phù hợp với 5 nút
+        JPanel buttonPanel = new JPanel();
+        buttonPanel.setLayout(new GridLayout(5, 1, 15, 15)); // 5 hàng, 1 cột, khoảng cách 15px
+        buttonPanel.setBorder(BorderFactory.createEmptyBorder(0, 50, 50, 50));
+        buttonPanel.setBackground(new Color(230, 255, 230));
+
+        JButton btnManageFlowers = createMenuButton("Quản Lý Tiệm Hoa");
+        JButton btnOrder = createMenuButton("Quản Lý Đơn Hàng");
+        JButton btnManageEmployees = createMenuButton("Quản Lý Nhân Viên"); // Nút mới
+        JButton btnReport = createMenuButton("Báo Cáo Thống Kê");
+        JButton btnExit = createMenuButton("Thoát Ứng Dụng");
+
+        // Thêm các nút vào panel
+        buttonPanel.add(btnManageFlowers);
+        buttonPanel.add(btnOrder);
+        buttonPanel.add(btnManageEmployees); // Thêm nút quản lý nhân viên
+        buttonPanel.add(btnReport);
+        buttonPanel.add(btnExit);
+
+        add(buttonPanel, BorderLayout.CENTER);
+
+        // --- Action Listeners ---
+        btnManageFlowers.addActionListener(e -> {
+            dispose(); // Đóng MenuFrame hiện tại
+            new InfoFrame().setVisible(true); // Mở InfoFrame mới
+        });
+
+        btnOrder.addActionListener(e -> {
+            dispose(); // Đóng MenuFrame
+            new OrderFrame().setVisible(true); // Mở OrderFrame mới
+        });
+
+        // ActionListener cho nút "Quản Lý Nhân Viên"
+        btnManageEmployees.addActionListener(e -> {
+            // Đây là nơi bạn có thể thêm logic kiểm tra quyền của người dùng nếu cần
+            // Ví dụ: if (currentUser.getRole().equals("Admin")) {
+            dispose(); // Đóng MenuFrame
+            new EmployeeManagementFrame().setVisible(true); // Mở EmployeeManagementFrame mới
+            // } else {
+            //     JOptionPane.showMessageDialog(this, "Bạn không có quyền truy cập chức năng này.", "Truy cập bị từ chối", JOptionPane.WARNING_MESSAGE);
+            // }
+        });
+
+        btnReport.addActionListener(e -> {
+            JOptionPane.showMessageDialog(this, "Chức năng báo cáo đang được phát triển!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+        });
+
+        btnExit.addActionListener(e -> {
+            int confirm = JOptionPane.showConfirmDialog(this,
+                    "Bạn có chắc chắn muốn thoát ứng dụng không?",
+                    "Xác nhận thoát", JOptionPane.YES_NO_OPTION);
+            if (confirm == JOptionPane.YES_OPTION) {
+                // Đóng kết nối database khi ứng dụng thoát hẳn
+                if (DAO.getInstance() != null) {
+                    DAO.getInstance().closeConnection();
+                }
+                LOGGER.info("Ứng dụng đã đóng.");
+                System.exit(0);
+            }
+        });
+
+        // Đảm bảo đóng kết nối khi cửa sổ MenuFrame đóng
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                if (DAO.getInstance() != null) {
+                    DAO.getInstance().closeConnection();
+                }
+                LOGGER.info("MenuFrame đang đóng, kết nối database cũng đã đóng.");
+                super.windowClosing(e);
+            }
+        });
+    }
+
+    private JButton createMenuButton(String text) {
+        JButton button = new JButton(text);
+        button.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        button.setBackground(new Color(102, 187, 106)); // Màu xanh lá cây đẹp
+        button.setForeground(new Color(0, 100, 0)); // Màu xanh lá cây đậm giống tiêu đề
+        button.setFocusPainted(false);
+        button.setBorder(BorderFactory.createEmptyBorder(15, 30, 15, 30));
+        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        button.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseEntered(java.awt.event.MouseEvent evt) {
+                button.setBackground(new Color(76, 175, 80)); // Màu đậm hơn khi hover
+            }
+            public void mouseExited(java.awt.event.MouseEvent evt) {
+                button.setBackground(new Color(102, 187, 106));
+            }
+        });
+        return button;
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                // Thiết lập Look and Feel
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            new MenuFrame().setVisible(true);
+        });
+    }
+}

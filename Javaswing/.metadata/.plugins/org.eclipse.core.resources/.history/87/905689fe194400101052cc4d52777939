@@ -1,0 +1,30 @@
+package JFrame;
+
+import javax.swing.*;
+import java.awt.event.*;
+
+public class MenuFrame extends JFrame {
+    public MenuFrame() {
+        setTitle("Trang chính");
+        setSize(500, 400);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+        setLayout(null);
+
+        // Nút mở sang Demo
+        JButton btnOpenDemo = new JButton("Mở Demo");
+        btnOpenDemo.setBounds(180, 150, 120, 40);
+        add(btnOpenDemo);
+
+        // Xử lý sự kiện khi nhấn
+        btnOpenDemo.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                Demo demoWindow = new Demo();
+                demoWindow.setVisible(true);
+            }
+        });
+    }
+
+    public static void main(String[] args) {
+    }
+}

@@ -1,0 +1,179 @@
+// File: JFrame/MenuFrame.java (Ví dụ)
+package JFrame;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+
+public class MenuFrame extends JFrame {
+
+    public MenuFrame() {
+        setTitle("Quản lý Shop Hoa - Menu");
+        setSize(800, 600);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+        setLayout(new BorderLayout());
+
+        // Background Panel (if you use an image background)
+        // You might have a custom JPanel with paintComponent to draw background
+        JPanel backgroundPanel = new JPanel(); // Or your custom BackgroundPanel
+        backgroundPanel.setLayout(new GridBagLayout());
+        backgroundPanel.setBackground(new Color(255, 240, 245)); // MistyRose
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(15, 15, 15, 15);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+
+        JLabel titleLabel = new JLabel("Quản Lý Cửa Hàng Bán Hoa", SwingConstants.CENTER);
+        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 36));
+        titleLabel.setForeground(new Color(80, 0, 40)); // Darker text
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.gridwidth = 2; // Span across two columns
+        gbc.weighty = 0.1; // Give it some vertical space
+        backgroundPanel.add(titleLabel, gbc);
+
+        // Reset gridwidth for buttons
+        gbc.gridwidth = 1;
+        gbc.weighty = 0.0; // Reset vertical weight
+
+        // Buttons
+        JButton btnManageFlowers = createMenuButton("Quản Lý Hoa");
+        btnManageFlowers.addActionListener(e -> {
+            new InfoFrame().setVisible(true); // Assuming InfoFrame is a JFrame
+            dispose();
+        });
+        gbc.gridx = 0;
+        gbc.gridy = 1;
+        backgroundPanel.add(btnManageFlowers, gbc);
+
+        JButton btnManageOrders = createMenuButton("Quản Lý Đơn Hàng");
+        btnManageOrders.addActionListener(e -> {
+            new OrderFrame().setVisible(true); // Assuming OrderFrame is a JFrame
+            dispose();
+        });
+        gbc.gridx = 1;
+        gbc.gridy = 1;
+        backgroundPanel.add(btnManageOrders, gbc);
+
+        JButton btnManageEmployees = createMenuButton("Quản Lý Nhân Viên");
+        btnManageEmployees.addActionListener(e -> {
+            new EmployeeFrame().setVisible(true); // Assuming EmployeeFrame is a JFrame
+            dispose();
+        });
+        gbc.gridx = 0;
+        gbc.gridy = 2;
+        backgroundPanel.add(btnManageEmployees, gbc);
+
+        JButton btnManagePromotions = createMenuButton("Quản Lý Khuyến Mãi");
+        btnManagePromotions.addActionListener(e -> {
+            new PromotionFrame().setVisible(true); // Assuming PromotionFrame is a JFrame
+            dispose();
+        });
+        gbc.gridx = 1;
+        gbc.gridy = 2;
+        backgroundPanel.add(btnManagePromotions, gbc);
+
+        // --- THÊM NÚT MỚI CHO QUẢN LÝ TÀI CHÍNH ---
+        JButton btnManageFinance = createMenuButton("Quản Lý Thu Chi");
+        btnManageFinance.addActionListener(e -> {
+            // Mở một JFrame mới chứa FinancePanel
+            JFrame financeFrame = new JFrame("Quản Lý Thu Chi");
+            financeFrame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+            financeFrame.setSize(1200, 700); // Kích thước phù hợp
+            financeFrame.setLocationRelativeTo(null);
+            financeFrame.add(new FinancePanel()); // Thêm FinancePanel vào frame
+            financeFrame.setVisible(true);
+            dispose(); // Đóng MenuFrame hiện tại
+        });
+        gbc.gridx = 0;
+        gbc.gridy = 3;
+        gbc.gridwidth = 2; // Nút này có thể chiếm 2 cột
+        backgroundPanel.add(btnManageFinance, gbc);
+        // --- KẾT THÚC THÊM NÚT MỚI ---
+
+        JButton btnLogout = createMenuButton("Đăng Xuất");
+        btnLogout.setBackground(new Color(200, 50, 50)); // Màu đỏ cho nút đăng xuất
+        btnLogout.addActionListener(e -> {
+            int confirm = JOptionPane.showConfirmDialog(this, "Bạn có chắc chắn muốn đăng xuất?", "Xác nhận đăng xuất", JOptionPane.YES_NO_OPTION);
+            if (confirm == JOptionPane.YES_OPTION) {
+                // Đóng Frame hiện tại và mở màn hình Login
+                dispose();
+                // Ví dụ: new LoginForm().setVisible(true);
+                JOptionPane.showMessageDialog(null, "Đã đăng xuất.");
+            }
+        });
+        gbc.gridx = 0;
+        gbc.gridy = 4;
+        gbc.gridwidth = 2;
+        backgroundPanel.add(btnLogout, gbc);
+
+        add(backgroundPanel, BorderLayout.CENTER);
+    }
+
+    private JButton createMenuButton(String text) {
+        JButton button = new JButton(text);
+        button.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        button.setBackground(new Color(255, 105, 180)); // HotPink
+        button.setForeground(Color.WHITE);
+        button.setFocusPainted(false);
+        button.setBorder(BorderFactory.createEmptyBorder(15, 25, 15, 25));
+        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        button.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseEntered(java.awt.event.MouseEvent evt) {
+                button.setBackground(new Color(200, 50, 120)); // Darker Pink on hover
+            }
+
+            public void mouseExited(java.awt.event.MouseEvent evt) {
+                button.setBackground(new Color(255, 105, 180)); // HotPink
+            }
+        });
+        return button;
+    }
+
+    // You might also need InfoFrame, OrderFrame, EmployeeFrame, PromotionFrame as JFrames
+    // if they are not already. For this example, I'm assuming they exist.
+    // For example, a simple InfoFrame:
+    public static class InfoFrame extends JFrame {
+        public InfoFrame() {
+            setTitle("Quản Lý Hoa");
+            setSize(1000, 700);
+            setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+            setLocationRelativeTo(null);
+            add(new Info()); // Add your Info JPanel here
+        }
+    }
+    // Similarly for OrderFrame, EmployeeFrame, PromotionFrame
+    public static class OrderFrame extends JFrame {
+        public OrderFrame() {
+            setTitle("Quản Lý Đơn Hàng");
+            setSize(1000, 700);
+            setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+            setLocationRelativeTo(null);
+            // add(new OrderPanel()); // Assuming you have an OrderPanel
+        }
+    }
+    public static class EmployeeFrame extends JFrame {
+        public EmployeeFrame() {
+            setTitle("Quản Lý Nhân Viên");
+            setSize(1000, 700);
+            setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+            setLocationRelativeTo(null);
+            // add(new EmployeePanel()); // Assuming you have an EmployeePanel
+        }
+    }
+    public static class PromotionFrame extends JFrame {
+        public PromotionFrame() {
+            setTitle("Quản Lý Khuyến Mãi");
+            setSize(1000, 700);
+            setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+            setLocationRelativeTo(null);
+            // add(new PromotionPanel()); // Assuming you have a PromotionPanel
+        }
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new MenuFrame().setVisible(true));
+    }
+}

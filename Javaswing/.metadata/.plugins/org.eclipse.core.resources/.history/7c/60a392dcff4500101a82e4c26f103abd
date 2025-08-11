@@ -1,0 +1,39 @@
+package JFrame;
+
+import javax.swing.*;
+import java.awt.*;
+
+public class MenuFrame extends JFrame {
+
+    public MenuFrame() {
+        setTitle("Menu chính");
+        setSize(400, 300);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+
+        // Nút cho Demo (đã có)
+        JButton btnMoDemo = new JButton("Cập nhập dữ liệu");
+        btnMoDemo.addActionListener(e -> {
+            this.dispose(); // Đóng MenuFrame trước khi mở Demo
+            new Demo().setVisible(true); // Mở giao diện Demo.java
+        });
+
+        // Nút MỚI cho Order
+        JButton btnMoOrder = new JButton("Quản lý Đơn hàng");
+        btnMoOrder.addActionListener(e -> {
+            this.dispose(); // Đóng MenuFrame trước khi mở Order
+            new Order().setVisible(true); // Mở giao diện Order.java
+        });
+
+        setLayout(new FlowLayout());
+        add(btnMoDemo);
+        // Thêm nút mới vào đây
+        add(btnMoOrder);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            new MenuFrame().setVisible(true);
+        });
+    }
+}

@@ -1,0 +1,196 @@
+package JFrame;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement; // Cần import Statement
+import java.sql.PreparedStatement; // Cần import PreparedStatement
+import java.sql.ResultSet; // Cần import ResultSet
+import java.sql.Date; // Cần import Date cho java.sql.Date
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Level; // Cần import Level
+import java.util.logging.Logger; // Cần import Logger
+import javax.swing.JOptionPane;
+
+public class DAO {
+    private static DAO instance;
+    private Connection connection; // Đổi tên biến 'conn' thành 'connection' cho rõ ràng và nhất quán
+
+    // Thông tin kết nối của bạn
+    private static final String DB_URL = "jdbc:sqlserver://localhost:1433;" +
+                                         "databaseName=Hoa;" +
+                                         "encrypt=true;" +
+                                         "trustServerCertificate=true";
+    private static final String USER = "sa";
+    private static final String PASS = "1102"; // Mật khẩu của bạn
+
+    private static final Logger LOGGER = Logger.getLogger(DAO.class.getName());
+
+    // --- Lớp Flower (không thay đổi, vẫn đặt bên trong DAO hoặc tách ra file riêng nếu muốn) ---
+    public static class Flower {
+        private String txtTenHoa;
+        private int txtGia;
+        private int SoLuong;
+        private Date ngayNhap;
+        private String mauSac;
+        private String loaiSanPham;
+        private String tenFileAnh;
+
+        public Flower(String txtTenHoa, int txtGia, int SoLuong, Date ngayNhap,
+                      String mauSac, String loaiSanPham, String tenFileAnh) {
+            this.txtTenHoa = txtTenHoa;
+            this.txtGia = txtGia;
+            this.SoLuong = SoLuong;
+            this.ngayNhap = ngayNhap;
+            this.mauSac = mauSac;
+            this.loaiSanPham = loaiSanPham;
+            this.tenFileAnh = tenFileAnh;
+        }
+
+        public String getTxtTenHoa() { return txtTenHoa; }
+        public int getTxtGia() { return txtGia; }
+        public int getSoLuong() { return SoLuong; }
+        public Date getNgayNhap() { return ngayNhap; }
+        public String getMauSac() { return mauSac; }
+        public String getLoaiSanPham() { return loaiSanPham; }
+        public String getTenFileAnh() { return tenFileAnh; }
+    }
+    // -------------------------------------------------------------------------------------
+
+    // Constructor private để ngăn việc tạo instance từ bên ngoài.
+    // Kết nối sẽ được mở khi getConnection() được gọi lần đầu tiên.
+    private DAO() {
+        // Không gọi DriverManager.getConnection ở đây.
+        // Việc này sẽ được xử lý trong phương thức getConnection() để đảm bảo
+        // rằng kết nối luôn được kiểm tra và mở lại nếu cần.
+    }
+
+    // Phương thức để lấy instance duy nhất của DAO (Singleton Pattern)
+    public static DAO getInstance() {
+        if (instance == null) {
+            synchronized (DAO.class) { // Double-checked locking cho an toàn đa luồng
+                if (instance == null) {
+                    instance = new DAO();
+                }
+            }
+        }
+        return instance;
+    }
+
+    /**
+     * Trả về một đối tượng Connection hợp lệ.
+     * Nếu kết nối chưa tồn tại hoặc đã đóng, nó sẽ cố gắng mở lại.
+     * @return Connection đối tượng kết nối database
+     */
+    public Connection getConnection() {
+        try {
+            // Kiểm tra nếu kết nối null hoặc đã đóng
+            if (connection == null || connection.isClosed()) {
+                LOGGER.info("Đang mở kết nối đến database...");
+                // Đảm bảo driver được tải. Class.forName() chỉ cần gọi 1 lần khi khởi động JVM.
+                // Tuy nhiên, việc đặt ở đây đảm bảo nó được gọi trước DriverManager.getConnection.
+                Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
+                connection = DriverManager.getConnection(DB_URL, USER, PASS);
+                LOGGER.info("Kết nối thành công đến database: Hoa");
+            }
+        } catch (ClassNotFoundException e) {
+            LOGGER.log(Level.SEVERE, "Không tìm thấy JDBC Driver: " + e.getMessage(), e);
+            showError("Không tìm thấy JDBC Driver. Vui lòng kiểm tra classpath.");
+            // Ném ngoại lệ hoặc thoát ứng dụng nếu driver không có
+            // throw new SQLException("Không tìm thấy JDBC Driver", e);
+            System.exit(1); // Thoát ứng dụng
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi kết nối database: " + e.getMessage(), e);
+            showError("Kết nối CSDL thất bại: " + e.getMessage() +
+                      "\nVui lòng kiểm tra lại thông tin kết nối và trạng thái SQL Server.");
+            // Ném ngoại lệ hoặc thoát ứng dụng nếu không thể kết nối
+            // throw e;
+            System.exit(1); // Thoát ứng dụng
+        }
+        return connection;
+    }
+
+    // Phương thức addFlower đã có nhưng cần gọi getConnection()
+    public boolean addFlower(String txtTenHoa, int txtGia, int SoLuong, Date ngayNhap,
+                             String mauSac, String loaiSanPham, String tenFileAnh) {
+        String sql = "INSERT INTO CSDL (txtTenHoa, txtGia, SoLuong, ngayNhap, mauSac, loaiSanPham, tenFileAnh) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, ?)";
+
+        try (PreparedStatement pst = getConnection().prepareStatement(sql)) { // Gọi getConnection()
+            pst.setString(1, txtTenHoa);
+            pst.setInt(2, txtGia);
+            pst.setInt(3, SoLuong);
+            pst.setDate(4, ngayNhap);
+            pst.setString(5, mauSac);
+            pst.setString(6, loaiSanPham);
+            pst.setString(7, tenFileAnh);
+
+            return pst.executeUpdate() > 0;
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi khi thêm hoa: " + e.getMessage(), e);
+            showError("Lỗi khi thêm hoa: " + e.getMessage());
+            return false;
+        }
+    }
+
+    // Phương thức getAllFlowers đã có nhưng cần gọi getConnection()
+    public List<Flower> getAllFlowers() {
+        List<Flower> flowers = new ArrayList<>();
+        String sql = "SELECT txtTenHoa, txtGia, SoLuong, ngayNhap, mauSac, loaiSanPham, tenFileAnh FROM CSDL";
+
+        try (Statement st = getConnection().createStatement(); // Gọi getConnection()
+             ResultSet rs = st.executeQuery(sql)) {
+
+            while (rs.next()) {
+                flowers.add(new Flower(
+                    rs.getString("txtTenHoa"),
+                    rs.getInt("txtGia"),
+                    rs.getInt("SoLuong"),
+                    rs.getDate("ngayNhap"),
+                    rs.getString("mauSac"),
+                    rs.getString("loaiSanPham"),
+                    rs.getString("tenFileAnh")
+                ));
+            }
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi khi lấy dữ liệu hoa: " + e.getMessage(), e);
+            showError("Lỗi khi lấy dữ liệu hoa: " + e.getMessage());
+        }
+        return flowers;
+    }
+
+    // Phương thức deleteFlower đã có nhưng cần gọi getConnection()
+    public boolean deleteFlower(String txtTenHoa) {
+        String sql = "DELETE FROM CSDL WHERE txtTenHoa = ?";
+
+        try (PreparedStatement pst = getConnection().prepareStatement(sql)) { // Gọi getConnection()
+            pst.setString(1, txtTenHoa);
+            return pst.executeUpdate() > 0;
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi khi xóa hoa: " + e.getMessage(), e);
+            showError("Lỗi khi xóa hoa: " + e.getMessage());
+            return false;
+        }
+    }
+
+    // Phương thức closeConnection đã có nhưng cần đổi tên biến 'conn' thành 'connection'
+    public void closeConnection() {
+        if (connection != null) { // Đổi tên biến
+            try {
+                if (!connection.isClosed()) { // Đổi tên biến
+                    connection.close(); // Đổi tên biến
+                    LOGGER.info("Đã đóng kết nối database.");
+                }
+            } catch (SQLException e) {
+                LOGGER.log(Level.SEVERE, "Lỗi khi đóng kết nối: " + e.getMessage(), e);
+                showError("Lỗi khi đóng kết nối: " + e.getMessage());
+            }
+        }
+    }
+
+    private void showError(String message) {
+        JOptionPane.showMessageDialog(null, message, "Lỗi", JOptionPane.ERROR_MESSAGE);
+        System.err.println(message); // Vẫn giữ System.err.println để ghi log vào console
+    }
+}

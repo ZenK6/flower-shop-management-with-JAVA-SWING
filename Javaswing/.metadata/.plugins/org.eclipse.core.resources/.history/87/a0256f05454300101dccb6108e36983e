@@ -1,0 +1,210 @@
+package JFrame;
+
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
+import javax.swing.table.TableCellRenderer;
+
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import javax.imageio.ImageIO;
+
+public class Demo extends JFrame {
+    private DAO dao;
+    private JTable table;
+    private DefaultTableModel model;
+    private JTextField txtTenHoa, txtGia;
+    private BufferedImage backgroundImage;
+
+    public Demo() {
+        dao = new DAO();
+        
+        // Load background
+        try {
+            backgroundImage = ImageIO.read(new File("resources/images/background.jpg"));
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Không tìm thấy ảnh nền", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        }
+
+        // Setup frame
+        setTitle("QUẢN LÝ SHOP HOA");
+        setSize(900, 600);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+
+        // Background panel
+        JPanel backgroundPanel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                if (backgroundImage != null) {
+                    g.drawImage(backgroundImage, 0, 0, getWidth(), getHeight(), this);
+                }
+            }
+        };
+        backgroundPanel.setLayout(new BorderLayout());
+        setContentPane(backgroundPanel);
+
+        // Main content panel (transparent)
+        JPanel mainPanel = new JPanel();
+        mainPanel.setOpaque(false);
+        mainPanel.setLayout(new BorderLayout(20, 20));
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(30, 30, 30, 30));
+
+        // Title label
+        JLabel lblTitle = new JLabel("QUẢN LÝ SHOP HOA", SwingConstants.CENTER);
+        lblTitle.setFont(new Font("Arial", Font.BOLD, 24));
+        lblTitle.setForeground(new Color(255, 255, 255));
+        lblTitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 20, 0));
+        mainPanel.add(lblTitle, BorderLayout.NORTH);
+
+        // Table with modern style
+        model = new DefaultTableModel(new Object[]{"TÊN HOA", "GIÁ (VNĐ)"}, 0);
+        table = new JTable(model) {
+            @Override
+            public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
+                Component c = super.prepareRenderer(renderer, row, column);
+                // Đổi màu chữ và nền cho từng ô
+                c.setForeground(new Color(70, 70, 70)); // Màu chữ xám đậm
+                c.setBackground(row % 2 == 0 ? new Color(255, 240, 245) : new Color(255, 250, 250));
+                return c;
+            }
+        };
+
+        table = new JTable(model);
+        table.setRowHeight(30);
+        table.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        table.setForeground(Color.DARK_GRAY);
+        table.setSelectionBackground(new Color(255, 182, 193));
+        table.setShowGrid(false);
+        table.setIntercellSpacing(new Dimension(0, 0));
+
+        // Custom header
+        JTableHeader header = table.getTableHeader();
+        header.setFont(new Font("Arial", Font.BOLD, 14));
+        header.setBackground(new Color(219, 112, 147));
+        header.setForeground(Color.WHITE);
+
+        JScrollPane scrollPane = new JScrollPane(table);
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+
+        // Form panel with material design
+        JPanel formPanel = new JPanel();
+        formPanel.setOpaque(false);
+        formPanel.setLayout(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(10, 10, 10, 10);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        // Input fields
+        addFormField(formPanel, gbc, "Tên hoa:", txtTenHoa = createStyledTextField(), 0);
+        addFormField(formPanel, gbc, "Giá (VNĐ):", txtGia = createStyledTextField(), 1);
+
+        // Buttons
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 20, 0));
+        buttonPanel.setOpaque(false);
+        buttonPanel.add(createStyledButton("THÊM", this::themHoa));
+        buttonPanel.add(createStyledButton("XÓA", this::xoaHoa));
+        gbc.gridy = 2;
+        gbc.gridwidth = 2;
+        formPanel.add(buttonPanel, gbc);
+
+        // Add components to main panel
+        mainPanel.add(scrollPane, BorderLayout.CENTER);
+        mainPanel.add(formPanel, BorderLayout.WEST);
+        backgroundPanel.add(mainPanel, BorderLayout.CENTER);
+
+        loadDuLieu();
+    }
+
+    private void addFormField(JPanel panel, GridBagConstraints gbc, String label, JComponent field, int yPos) {
+        gbc.gridx = 0;
+        gbc.gridy = yPos;
+        JLabel lbl = new JLabel(label);
+        lbl.setFont(new Font("Arial", Font.BOLD, 14));
+        lbl.setForeground(Color.WHITE);
+        panel.add(lbl, gbc);
+
+        gbc.gridx = 1;
+        panel.add(field, gbc);
+    }
+
+    private JTextField createStyledTextField() {
+        JTextField txt = new JTextField(15);
+        txt.setFont(new Font("Arial", Font.PLAIN, 14));
+        txt.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(new Color(219, 112, 147), 2),
+            BorderFactory.createEmptyBorder(5, 10, 5, 10)
+        ));
+        txt.setOpaque(false);
+        txt.setForeground(Color.WHITE);
+        return txt;
+    }
+
+    private JButton createStyledButton(String text, Runnable action) {
+        JButton btn = new JButton(text);
+        btn.setFont(new Font("Arial", Font.BOLD, 14));
+        btn.setBackground(new Color(219, 112, 147));
+        btn.setForeground(Color.WHITE);
+        btn.setBorderPainted(false);
+        btn.setFocusPainted(false);
+        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btn.setPreferredSize(new Dimension(120, 40));
+        btn.addActionListener(e -> action.run());
+        return btn;
+    }
+
+    private void loadDuLieu() {
+        model.setRowCount(0);
+        for (DAO.Flower flower : dao.getAllFlowers()) {
+            model.addRow(new Object[]{flower.getTenHoa(), flower.getGia()});
+        }
+    }
+    
+    private void themHoa() {
+        String tenHoa = txtTenHoa.getText().trim();
+        String giaStr = txtGia.getText().trim();
+        
+        if (tenHoa.isEmpty() || giaStr.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập đủ thông tin", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        
+        try {
+            int gia = Integer.parseInt(giaStr);
+            if (dao.addFlower(tenHoa, gia)) {
+                loadDuLieu();
+                txtTenHoa.setText("");
+                txtGia.setText("");
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Giá phải là số nguyên", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    
+    private void xoaHoa() {
+        int row = table.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn hoa cần xóa", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        
+        String tenHoa = (String) model.getValueAt(row, 0);
+        if (dao.deleteFlower(tenHoa)) {
+            loadDuLieu();
+        }
+    }
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            new Demo().setVisible(true);
+        });
+    }
+}

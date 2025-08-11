@@ -1,0 +1,52 @@
+// Trong một file riêng: OrderData.java
+package JFrame; // Hoặc package khác nếu bạn muốn cấu trúc rõ ràng hơn
+
+import java.util.Date;
+
+public class OrderData { // Đổi tên từ Order sang OrderData để phân biệt với JFrame.Order
+    private int orderId;
+    private String customerName;
+    private String phoneNumber;
+    private String address;
+    private Date orderDate;
+    private double totalAmount;
+    private String status;
+    private String flowerName;
+    private int quantity;
+
+    // Constructor mặc định
+    public OrderData() {}
+
+    // Constructor với tất cả các trường (tùy chọn, nhưng hữu ích)
+    public OrderData(int orderId, String customerName, String phoneNumber, String address, Date orderDate, double totalAmount, String status, String flowerName, int quantity) {
+        this.orderId = orderId;
+        this.customerName = customerName;
+        this.phoneNumber = phoneNumber;
+        this.address = address;
+        this.orderDate = orderDate;
+        this.totalAmount = totalAmount;
+        this.status = status;
+        this.flowerName = flowerName;
+        this.quantity = quantity;
+    }
+
+    // Getters and Setters cho tất cả các thuộc tính
+    public int getOrderId() { return orderId; }
+    public void setOrderId(int orderId) { this.orderId = orderId; }
+    public String getCustomerName() { return customerName; }
+    public void setCustomerName(String customerName) { this.customerName = customerName; }
+    public String getPhoneNumber() { return phoneNumber; }
+    public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
+    public String getAddress() { return address; }
+    public void setAddress(String address) { this.address = address; }
+    public Date getOrderDate() { return orderDate; }
+    public void setOrderDate(Date orderDate) { this.orderDate = orderDate; }
+    public double getTotalAmount() { return totalAmount; }
+    public void setTotalAmount(double totalAmount) { this.totalAmount = totalAmount; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public String getFlowerName() { return flowerName; }
+    public void setFlowerName(String flowerName) { this.flowerName = flowerName; }
+    public int getQuantity() { return quantity; }
+    public void setQuantity(int quantity) { this.quantity = quantity; }
+}

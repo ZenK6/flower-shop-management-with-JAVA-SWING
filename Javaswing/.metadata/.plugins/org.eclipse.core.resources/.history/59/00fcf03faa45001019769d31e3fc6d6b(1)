@@ -1,0 +1,485 @@
+package JFrame;
+
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.sql.*;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+
+public class Order extends JFrame {
+    private int orderId;
+    private String customerName;
+    private String phoneNumber;
+    private String address;
+    private Date orderDate;
+    private double totalAmount;
+    private String status;
+    private String flowerName; // Tên hoa trong đơn hàng
+    private int quantity; // Số lượng hoa
+    private OrderDAO orderDAO;
+    private DAO.FlowerDAO flowerDAO;
+    private JTable table;
+    private DefaultTableModel model;
+    private JTextField txtCustomerName, txtPhone, txtAddress, txtTotal, txtQuantity;
+    private JComboBox<String> cbFlower, cbStatus;
+    private JButton btnAdd, btnUpdate, btnDelete, btnClear;
+    private JLabel lblOrderDate;
+    
+    // Constructor
+    public Order() {
+        orderDAO = new OrderDAO();
+        flowerDAO = new DAO().new FlowerDAO();
+        initializeUI();
+        loadFlowerData();
+        loadOrderData();
+    }
+    
+    private void initializeUI() {
+        setTitle("Quản lý Đơn hàng Hoa");
+        setSize(1000, 600);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setLocationRelativeTo(null);
+
+        // Main panel
+        JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        // Form panel
+        JPanel formPanel = new JPanel(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(5, 5, 5, 5);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        // Form components
+        JLabel lblCustomer = new JLabel("Tên khách hàng:");
+        JLabel lblPhone = new JLabel("Số điện thoại:");
+        JLabel lblAddress = new JLabel("Địa chỉ:");
+        JLabel lblFlower = new JLabel("Tên hoa:");
+        JLabel lblQuantity = new JLabel("Số lượng:");
+        JLabel lblTotal = new JLabel("Tổng tiền:");
+        JLabel lblStatus = new JLabel("Trạng thái:");
+        JLabel lblDate = new JLabel("Ngày đặt:");
+
+        txtCustomerName = new JTextField(20);
+        txtPhone = new JTextField(20);
+        txtAddress = new JTextField(20);
+        txtQuantity = new JTextField(20);
+        txtTotal = new JTextField(20);
+        txtTotal.setEditable(false);
+
+        cbFlower = new JComboBox<>();
+        cbStatus = new JComboBox<>(new String[]{"Chờ xử lý", "Đang giao", "Đã giao", "Đã hủy"});
+
+        SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy");
+        lblOrderDate = new JLabel(sdf.format(new Date()));
+
+        // Add components to form
+        int row = 0;
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblCustomer, gbc);
+        gbc.gridx = 1;
+        formPanel.add(txtCustomerName, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblPhone, gbc);
+        gbc.gridx = 1;
+        formPanel.add(txtPhone, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblAddress, gbc);
+        gbc.gridx = 1;
+        formPanel.add(txtAddress, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblFlower, gbc);
+        gbc.gridx = 1;
+        formPanel.add(cbFlower, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblQuantity, gbc);
+        gbc.gridx = 1;
+        formPanel.add(txtQuantity, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblTotal, gbc);
+        gbc.gridx = 1;
+        formPanel.add(txtTotal, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblStatus, gbc);
+        gbc.gridx = 1;
+        formPanel.add(cbStatus, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblDate, gbc);
+        gbc.gridx = 1;
+        formPanel.add(lblOrderDate, gbc);
+
+        // Button panel
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
+        btnAdd = new JButton("Thêm");
+        btnUpdate = new JButton("Cập nhật");
+        btnDelete = new JButton("Xóa");
+        btnClear = new JButton("Làm mới");
+
+        buttonPanel.add(btnAdd);
+        buttonPanel.add(btnUpdate);
+        buttonPanel.add(btnDelete);
+        buttonPanel.add(btnClear);
+
+        // Table
+        model = new DefaultTableModel(new Object[]{"Mã ĐH", "Tên KH", "SĐT", "Địa chỉ", "Tên hoa", 
+            "Số lượng", "Tổng tiền", "Trạng thái", "Ngày đặt"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        table = new JTable(model);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                selectOrderFromTable();
+            }
+        });
+
+        JScrollPane scrollPane = new JScrollPane(table);
+
+        // Add components to main panel
+        mainPanel.add(formPanel, BorderLayout.NORTH);
+        mainPanel.add(scrollPane, BorderLayout.CENTER);
+        mainPanel.add(buttonPanel, BorderLayout.SOUTH);
+
+        // Add action listeners
+        btnAdd.addActionListener(e -> addOrder());
+        btnUpdate.addActionListener(e -> updateOrder());
+        btnDelete.addActionListener(e -> deleteOrder());
+        btnClear.addActionListener(e -> clearForm());
+        txtQuantity.addActionListener(e -> calculateTotal());
+
+        add(mainPanel);
+    }
+
+    private void loadFlowerData() {
+        List<DAO.Flower> flowers = flowerDAO.getAllFlowers();
+        cbFlower.removeAllItems();
+        for (DAO.Flower flower : flowers) {
+            cbFlower.addItem(flower.getTxtTenHoa());
+        }
+    }
+
+    private void loadOrderData() {
+        model.setRowCount(0);
+        List<OrderDAO.Order> orders = orderDAO.getAllOrders();
+        SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy");
+        
+        for (OrderDAO.Order order : orders) {
+            model.addRow(new Object[]{
+                order.getOrderId(),
+                order.getCustomerName(),
+                order.getPhoneNumber(),
+                order.getAddress(),
+                order.getFlowerName(),
+                order.getQuantity(),
+                String.format("%,.0f VNĐ", order.getTotalAmount()),
+                order.getStatus(),
+                sdf.format(order.getOrderDate())
+            });
+        }
+    }
+
+    private void calculateTotal() {
+        try {
+            String flowerName = (String) cbFlower.getSelectedItem();
+            int quantity = Integer.parseInt(txtQuantity.getText());
+            
+            DAO.Flower flower = flowerDAO.getFlowerByName(flowerName);
+            if (flower != null) {
+                double total = flower.getTxtGia() * quantity;
+                txtTotal.setText(String.format("%,.0f VNĐ", total));
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập số lượng hợp lệ", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void addOrder() {
+        try {
+            String customerName = txtCustomerName.getText().trim();
+            String phone = txtPhone.getText().trim();
+            String address = txtAddress.getText().trim();
+            String flowerName = (String) cbFlower.getSelectedItem();
+            int quantity = Integer.parseInt(txtQuantity.getText());
+            String status = (String) cbStatus.getSelectedItem();
+            double total = Double.parseDouble(txtTotal.getText().replaceAll("[^0-9]", ""));
+            
+            if (customerName.isEmpty() || phone.isEmpty() || address.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ thông tin", "Lỗi", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            
+            OrderDAO.Order newOrder = new OrderDAO.Order();
+            newOrder.setCustomerName(customerName);
+            newOrder.setPhoneNumber(phone);
+            newOrder.setAddress(address);
+            newOrder.setFlowerName(flowerName);
+            newOrder.setQuantity(quantity);
+            newOrder.setTotalAmount(total);
+            newOrder.setStatus(status);
+            newOrder.setOrderDate(new Date(System.currentTimeMillis()));
+            
+            if (orderDAO.addOrder(newOrder)) {
+                JOptionPane.showMessageDialog(this, "Thêm đơn hàng thành công", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+                loadOrderData();
+                clearForm();
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập số lượng hợp lệ", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void updateOrder() {
+        int selectedRow = table.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn đơn hàng cần cập nhật", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        
+        try {
+            int orderId = (int) model.getValueAt(selectedRow, 0);
+            String status = (String) cbStatus.getSelectedItem();
+            
+            if (orderDAO.updateOrderStatus(orderId, status)) {
+                JOptionPane.showMessageDialog(this, "Cập nhật trạng thái thành công", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+                loadOrderData();
+                clearForm();
+            }
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Lỗi khi cập nhật: " + e.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void deleteOrder() {
+        int selectedRow = table.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn đơn hàng cần xóa", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        
+        int confirm = JOptionPane.showConfirmDialog(this, "Bạn có chắc chắn muốn xóa đơn hàng này?", "Xác nhận", JOptionPane.YES_NO_OPTION);
+        if (confirm == JOptionPane.YES_OPTION) {
+            int orderId = (int) model.getValueAt(selectedRow, 0);
+            
+            if (orderDAO.deleteOrder(orderId)) {
+                JOptionPane.showMessageDialog(this, "Xóa đơn hàng thành công", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+                loadOrderData();
+                clearForm();
+            }
+        }
+    }
+
+    private void selectOrderFromTable() {
+        int selectedRow = table.getSelectedRow();
+        if (selectedRow >= 0) {
+            txtCustomerName.setText(model.getValueAt(selectedRow, 1).toString());
+            txtPhone.setText(model.getValueAt(selectedRow, 2).toString());
+            txtAddress.setText(model.getValueAt(selectedRow, 3).toString());
+            cbFlower.setSelectedItem(model.getValueAt(selectedRow, 4).toString());
+            txtQuantity.setText(model.getValueAt(selectedRow, 5).toString());
+            txtTotal.setText(model.getValueAt(selectedRow, 6).toString());
+            cbStatus.setSelectedItem(model.getValueAt(selectedRow, 7).toString());
+        }
+    }
+
+    private void clearForm() {
+        txtCustomerName.setText("");
+        txtPhone.setText("");
+        txtAddress.setText("");
+        txtQuantity.setText("");
+        txtTotal.setText("");
+        cbStatus.setSelectedIndex(0);
+        table.clearSelection();
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+                new Order().setVisible(true);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        });
+    }
+    
+    public Order(int orderId, String customerName, String phoneNumber, String address, 
+                Date orderDate, double totalAmount, String status, String flowerName, int quantity) {
+        this.orderId = orderId;
+        this.customerName = customerName;
+        this.phoneNumber = phoneNumber;
+        this.address = address;
+        this.orderDate = orderDate;
+        this.totalAmount = totalAmount;
+        this.status = status;
+        this.flowerName = flowerName;
+        this.quantity = quantity;
+    }
+    
+    // Getters and Setters
+    public int getOrderId() { return orderId; }
+    public void setOrderId(int orderId) { this.orderId = orderId; }
+    
+    public String getCustomerName() { return customerName; }
+    public void setCustomerName(String customerName) { this.customerName = customerName; }
+    
+    public String getPhoneNumber() { return phoneNumber; }
+    public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
+    
+    public String getAddress() { return address; }
+    public void setAddress(String address) { this.address = address; }
+    
+    public Date getOrderDate() { return orderDate; }
+    public void setOrderDate(Date orderDate) { this.orderDate = orderDate; }
+    
+    public double getTotalAmount() { return totalAmount; }
+    public void setTotalAmount(double totalAmount) { this.totalAmount = totalAmount; }
+    
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    
+    public String getFlowerName() { return flowerName; }
+    public void setFlowerName(String flowerName) { this.flowerName = flowerName; }
+    
+    public int getQuantity() { return quantity; }
+    public void setQuantity(int quantity) { this.quantity = quantity; }
+    
+    // DAO class for database operations
+    public static class OrderDAO {
+        private Connection conn;
+        
+        public OrderDAO() {
+            this.conn = new DAO().getConnection(); // Sử dụng connection từ class DAO của bạn
+        }
+        
+        // Thêm đơn hàng mới
+        public boolean addOrder(Order order) {
+            String sql = "INSERT INTO Orders (customer_name, phone_number, address, order_date, total_amount, status, flower_name, quantity) " +
+                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+            
+            try (PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                pst.setString(1, order.getCustomerName());
+                pst.setString(2, order.getPhoneNumber());
+                pst.setString(3, order.getAddress());
+                pst.setDate(4, order.getOrderDate());
+                pst.setDouble(5, order.getTotalAmount());
+                pst.setString(6, order.getStatus());
+                pst.setString(7, order.getFlowerName());
+                pst.setInt(8, order.getQuantity());
+                
+                int affectedRows = pst.executeUpdate();
+                
+                if (affectedRows > 0) {
+                    try (ResultSet generatedKeys = pst.getGeneratedKeys()) {
+                        if (generatedKeys.next()) {
+                            order.setOrderId(generatedKeys.getInt(1));
+                        }
+                    }
+                    return true;
+                }
+            } catch (SQLException e) {
+                JOptionPane.showMessageDialog(null, "Lỗi khi thêm đơn hàng: " + e.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+            return false;
+        }
+        
+        // Lấy tất cả đơn hàng
+        public List<Order> getAllOrders() {
+            List<Order> orders = new ArrayList<>();
+            String sql = "SELECT * FROM Orders ORDER BY order_date DESC";
+            
+            try (Statement st = conn.createStatement();
+                 ResultSet rs = st.executeQuery(sql)) {
+                
+                while (rs.next()) {
+                    orders.add(new Order(
+                        rs.getInt("order_id"),
+                        rs.getString("customer_name"),
+                        rs.getString("phone_number"),
+                        rs.getString("address"),
+                        rs.getDate("order_date"),
+                        rs.getDouble("total_amount"),
+                        rs.getString("status"),
+                        rs.getString("flower_name"),
+                        rs.getInt("quantity")
+                    ));
+                }
+            } catch (SQLException e) {
+                JOptionPane.showMessageDialog(null, "Lỗi khi lấy dữ liệu đơn hàng: " + e.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+            return orders;
+        }
+        
+        // Cập nhật trạng thái đơn hàng
+        public boolean updateOrderStatus(int orderId, String newStatus) {
+            String sql = "UPDATE Orders SET status = ? WHERE order_id = ?";
+            
+            try (PreparedStatement pst = conn.prepareStatement(sql)) {
+                pst.setString(1, newStatus);
+                pst.setInt(2, orderId);
+                
+                return pst.executeUpdate() > 0;
+            } catch (SQLException e) {
+                JOptionPane.showMessageDialog(null, "Lỗi khi cập nhật trạng thái đơn hàng: " + e.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+            return false;
+        }
+        
+        // Xóa đơn hàng
+        public boolean deleteOrder(int orderId) {
+            String sql = "DELETE FROM Orders WHERE order_id = ?";
+            
+            try (PreparedStatement pst = conn.prepareStatement(sql)) {
+                pst.setInt(1, orderId);
+                
+                return pst.executeUpdate() > 0;
+            } catch (SQLException e) {
+                JOptionPane.showMessageDialog(null, "Lỗi khi xóa đơn hàng: " + e.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+            return false;
+        }
+        
+        // Lấy đơn hàng theo ID
+        public Order getOrderById(int orderId) {
+            String sql = "SELECT * FROM Orders WHERE order_id = ?";
+            
+            try (PreparedStatement pst = conn.prepareStatement(sql)) {
+                pst.setInt(1, orderId);
+                
+                try (ResultSet rs = pst.executeQuery()) {
+                    if (rs.next()) {
+                        return new Order(
+                            rs.getInt("order_id"),
+                            rs.getString("customer_name"),
+                            rs.getString("phone_number"),
+                            rs.getString("address"),
+                            rs.getDate("order_date"),
+                            rs.getDouble("total_amount"),
+                            rs.getString("status"),
+                            rs.getString("flower_name"),
+                            rs.getInt("quantity")
+                        );
+                    }
+                }
+            } catch (SQLException e) {
+                JOptionPane.showMessageDialog(null, "Lỗi khi lấy đơn hàng: " + e.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+            return null;
+        }
+    }
+}

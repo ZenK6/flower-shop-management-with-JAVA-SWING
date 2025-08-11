@@ -1,0 +1,123 @@
+package JFrame;
+
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JOptionPane;
+
+public class DAO {
+    private Connection conn;
+
+    public static class Flower {
+        private String txtTenHoa;
+        private int txtGia;
+        private int SoLuong;
+        private Date ngayNhap;
+        private String mauSac;
+        private String loaiSanPham;
+        
+
+        public Flower(String txtTenHoa, int txtGia, int SoLuong, Date ngayNhap, String mauSac, String loaiSanPham) {
+            this.txtTenHoa = txtTenHoa;
+            this.txtGia = txtGia;
+            this.SoLuong = SoLuong;
+            this.ngayNhap = ngayNhap;
+            this.mauSac = mauSac;
+            this.loaiSanPham = loaiSanPham;
+        }
+
+        // Các getter
+        public String getTxtTenHoa() { return txtTenHoa; }
+        public int getTxtGia() { return txtGia; }
+        public int getSoLuong() { return SoLuong; }
+        public Date getNgayNhap() { return ngayNhap; }
+        public String getMauSac() { return mauSac; }
+        public String getLoaiSanPham() { return loaiSanPham; }
+    }
+
+    public DAO() {
+        try {
+            Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
+            String connectionUrl = "jdbc:sqlserver://localhost:1433;" +
+                                 "databaseName=Hoa;" +  // Giữ nguyên tên database là Hoa
+                                 "user=sa;" +
+                                 "password=1102;" +
+                                 "encrypt=true;" +
+                                 "trustServerCertificate=true";
+            this.conn = DriverManager.getConnection(connectionUrl);
+            
+            // Kiểm tra kết nối
+            if (this.conn != null) {
+                System.out.println("Kết nối thành công đến database: " + this.conn.getCatalog());
+            }
+        } catch (ClassNotFoundException e) {
+            JOptionPane.showMessageDialog(null, "Không tìm thấy JDBC Driver", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(null, "Kết nối CSDL thất bại: " + e.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    public boolean addFlower(String txtTenHoa, int txtGia, int SoLuong, Date ngayNhap, String mauSac, String loaiSanPham) {
+        String sql = "INSERT INTO CSDL (txtTenHoa, txtGia, SoLuong, ngayNhap, mauSac, loaiSanPham) VALUES (?, ?, ?, ?, ?, ?)";
+        
+        try (PreparedStatement pst = this.conn.prepareStatement(sql)) {
+            pst.setString(1, txtTenHoa);
+            pst.setInt(2, txtGia);
+            pst.setInt(3, SoLuong);
+            pst.setDate(4, ngayNhap);
+            pst.setString(5, mauSac);
+            pst.setString(6, loaiSanPham);
+            
+            return pst.executeUpdate() > 0;
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(null, "Lỗi khi thêm hoa: " + e.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+    }
+
+    public List<Flower> getAllFlowers() {
+        List<Flower> flowers = new ArrayList<>();
+        String sql = "SELECT txtTenHoa, txtGia, SoLuong, ngayNhap, mauSac, loaiSanPham FROM CSDL";
+        
+        try (Statement st = this.conn.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+            
+            while (rs.next()) {
+                flowers.add(new Flower(
+                    rs.getString("txtTenHoa"),
+                    rs.getInt("txtGia"),
+                    rs.getInt("SoLuong"),
+                    rs.getDate("ngayNhap"),
+                    rs.getString("mauSac"),
+                    rs.getString("loaiSanPham")
+                ));
+            }
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(null, "Lỗi khi lấy dữ liệu hoa: " + e.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+        }
+        return flowers;
+    }
+
+    public boolean deleteFlower(String txtTenHoa) {
+        String sql = "DELETE FROM CSDL WHERE txtTenHoa = ?";
+        
+        try (PreparedStatement pst = this.conn.prepareStatement(sql)) {
+            pst.setString(1, txtTenHoa);
+            return pst.executeUpdate() > 0;
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(null, "Lỗi khi xóa hoa: " + e.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+    }
+
+    public void closeConnection() {
+        try {
+            if (this.conn != null && !this.conn.isClosed()) {
+                this.conn.close();
+                System.out.println("Đã đóng kết nối database");
+            }
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(null, "Lỗi khi đóng kết nối: " + e.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+}

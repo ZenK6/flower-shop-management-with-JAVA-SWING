@@ -1,0 +1,31 @@
+package JFrame;
+
+import java.awt.FlowLayout;
+
+import javax.swing.JButton;
+import javax.swing.JFrame;
+
+public class JFrameDemo {
+
+	private JFrame frame;
+	JButton button;
+	public JFrameDemo() {
+		creatAndShow();
+	}
+	
+	public void creatAndShow() {
+		button = new JButton("OK"); //tao nut "OK"
+		frame = new JFrame("Tiem Hoa"); //Tittle
+		frame.setSize(400, 300); //Size
+		//frame.pack(); - se tao window vua du cho cac attribute
+		frame.setLocationRelativeTo(null); //xuat hien window giua mang hinh
+		frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE); // Ctrinh se tu dong tat khi tat window
+		frame.add(button); //Them nut button vao giao dien
+		frame.setLayout(new FlowLayout()); // cai dat layout cho button
+		frame.setVisible(true);
+	}
+	
+	public static void main(String[] args) {
+		new JFrameDemo();
+	}
+}

@@ -1,0 +1,159 @@
+package JFrame;
+
+import java.awt.EventQueue;
+import javax.swing.JFrame;
+import javax.swing.JPanel;
+import javax.swing.border.EmptyBorder;
+import javax.swing.JButton;
+import javax.swing.JTable;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
+import javax.swing.table.DefaultTableModel;
+import java.awt.event.ActionListener;
+import java.util.List;
+import java.awt.event.ActionEvent;
+
+public class Demo extends JFrame {
+
+    private static final long serialVersionUID = 1L;
+    private JPanel contentPane;
+    private JTable table;
+    private DefaultTableModel model;
+    private JTextField txtTenHoa;
+    private JTextField txtGia;
+    private DAO dao;
+
+    public static void main(String[] args) {
+        EventQueue.invokeLater(new Runnable() {
+            public void run() {
+                try {
+                    Demo frame = new Demo();
+                    frame.setVisible(true);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+        });
+    }
+
+    public Demo() {
+        dao = new DAO();
+        setTitle("Shop Hoa");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setBounds(100, 100, 600, 400);
+        contentPane = new JPanel();
+        contentPane.setBorder(new EmptyBorder(5, 5, 5, 5));
+        setContentPane(contentPane);
+        contentPane.setLayout(null);
+        
+        // Tạo model cho bảng
+        model = new DefaultTableModel();
+        model.addColumn("Tên hoa");
+        model.addColumn("Giá (VNĐ)");
+        
+        // Tải dữ liệu từ database
+        loadDataFromDatabase();
+        
+        // Tạo bảng với model
+        table = new JTable(model);
+        JScrollPane scrollPane = new JScrollPane(table);
+        scrollPane.setBounds(200, 10, 380, 350);
+        contentPane.add(scrollPane);
+        
+        JLabel lblTitle = new JLabel("QUẢN LÝ SHOP HOA");
+        lblTitle.setBounds(20, 10, 150, 30);
+        contentPane.add(lblTitle);
+        
+        JLabel lblTenHoa = new JLabel("Tên hoa:");
+        lblTenHoa.setBounds(20, 50, 100, 20);
+        contentPane.add(lblTenHoa);
+        
+        txtTenHoa = new JTextField();
+        txtTenHoa.setBounds(20, 70, 150, 20);
+        contentPane.add(txtTenHoa);
+        txtTenHoa.setColumns(10);
+        
+        JLabel lblGia = new JLabel("Giá (VNĐ):");
+        lblGia.setBounds(20, 100, 100, 20);
+        contentPane.add(lblGia);
+        
+        txtGia = new JTextField();
+        txtGia.setBounds(20, 120, 150, 20);
+        contentPane.add(txtGia);
+        txtGia.setColumns(10);
+        
+        JButton btnThem = new JButton("Thêm");
+        btnThem.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                themHoa();
+            }
+        });
+        btnThem.setBounds(20, 160, 80, 25);
+        contentPane.add(btnThem);
+        
+        JButton btnXoa = new JButton("Xóa");
+        btnXoa.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                xoaHoa();
+            }
+        });
+        btnXoa.setBounds(110, 160, 80, 25);
+        contentPane.add(btnXoa);
+    }
+    
+    private void loadDataFromDatabase() {
+        model.setRowCount(0); // Xóa dữ liệu cũ
+        List<DAO.Flower> flowers = dao.getAllFlowers();
+        for (DAO.Flower flower : flowers) {
+            model.addRow(new Object[]{flower.getTenHoa(), flower.getGia()});
+        }
+    }
+    
+    private void themHoa() {
+        String tenHoa = txtTenHoa.getText().trim();
+        String giaStr = txtGia.getText().trim();
+        
+        if (tenHoa.isEmpty() || giaStr.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ thông tin!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        
+        try {
+            int gia = Integer.parseInt(giaStr);
+            if (dao.addFlower(tenHoa, gia)) {
+                loadDataFromDatabase(); // Tải lại dữ liệu từ database
+                txtTenHoa.setText("");
+                txtGia.setText("");
+                JOptionPane.showMessageDialog(this, "Đã thêm hoa thành công!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+            } else {
+                JOptionPane.showMessageDialog(this, "Thêm hoa thất bại!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Giá phải là số nguyên!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    
+    private void xoaHoa() {
+        int selectedRow = table.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn một hoa để xóa!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        
+        String tenHoa = (String) model.getValueAt(selectedRow, 0);
+        int confirm = JOptionPane.showConfirmDialog(this, 
+            "Bạn có chắc chắn muốn xóa hoa '" + tenHoa + "'?", 
+            "Xác nhận", JOptionPane.YES_NO_OPTION);
+        
+        if (confirm == JOptionPane.YES_OPTION) {
+            if (dao.deleteFlower(tenHoa)) {
+                loadDataFromDatabase(); // Tải lại dữ liệu từ database
+                JOptionPane.showMessageDialog(this, "Đã xóa hoa thành công!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+            } else {
+                JOptionPane.showMessageDialog(this, "Xóa hoa thất bại!", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+}

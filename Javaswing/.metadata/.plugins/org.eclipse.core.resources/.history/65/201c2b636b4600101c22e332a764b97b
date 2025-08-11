@@ -1,0 +1,561 @@
+// File: JFrame/DAO.java
+package JFrame;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Date;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javax.swing.JOptionPane;
+
+public class DAO {
+    private static DAO instance;
+    private Connection connection;
+
+    // Thông tin kết nối của bạn
+    private static final String DB_URL = "jdbc:sqlserver://localhost:1433;" +
+                                         "databaseName=Hoa;" +
+                                         "encrypt=true;" +
+                                         "trustServerCertificate=true";
+    private static final String USER = "sa";
+    private static final String PASS = "1102"; // Mật khẩu của bạn
+
+    private static final Logger LOGGER = Logger.getLogger(DAO.class.getName());
+
+    // --- Lớp Flower ---
+    public static class Flower {
+        private String txtTenHoa;
+        private int txtGia;
+        private int SoLuong;
+        private Date ngayNhap;
+        private String mauSac;
+        private String loaiSanPham;
+        private String tenFileAnh;
+
+        public Flower(String txtTenHoa, int txtGia, int SoLuong, Date ngayNhap,
+                      String mauSac, String loaiSanPham, String tenFileAnh) {
+            this.txtTenHoa = txtTenHoa;
+            this.txtGia = txtGia;
+            this.SoLuong = SoLuong;
+            this.ngayNhap = ngayNhap;
+            this.mauSac = mauSac;
+            this.loaiSanPham = loaiSanPham;
+            this.tenFileAnh = tenFileAnh;
+        }
+
+        public String getTxtTenHoa() { return txtTenHoa; }
+        public int getTxtGia() { return txtGia; }
+        public int getSoLuong() { return SoLuong; }
+        public Date getNgayNhap() { return ngayNhap; }
+        public String getMauSac() { return mauSac; }
+        public String getLoaiSanPham() { return loaiSanPham; }
+        public String getTenFileAnh() { return tenFileAnh; }
+    }
+    // -------------------------------------------------------------------------------------
+
+    // --- Lớp Order ---
+    public static class Order {
+        private int orderId;
+        private String customerName;
+        private String phoneNumber;
+        private String address;
+        private Date orderDate;
+        private double totalAmount;
+        private String status;
+        private String flowerName;
+        private int quantity;
+
+        public Order(int orderId, String customerName, String phoneNumber, String address, Date orderDate, double totalAmount, String status, String flowerName, int quantity) {
+            this.orderId = orderId;
+            this.customerName = customerName;
+            this.phoneNumber = phoneNumber;
+            this.address = address;
+            this.orderDate = orderDate;
+            this.totalAmount = totalAmount;
+            this.status = status;
+            this.flowerName = flowerName;
+            this.quantity = quantity;
+        }
+
+        // Getters for all fields
+        public int getOrderId() { return orderId; }
+        public String getCustomerName() { return customerName; }
+        public String getPhoneNumber() { return phoneNumber; }
+        public String getAddress() { return address; }
+        public Date getOrderDate() { return orderDate; }
+        public double getTotalAmount() { return totalAmount; }
+        public String getStatus() { return status; }
+        public String getFlowerName() { return flowerName; }
+        public int getQuantity() { return quantity; }
+    }
+    // -------------------------------------------------------------------------------------
+
+    // --- Lớp Employee mới ---
+    public static class Employee {
+        private int employeeId;
+        private String username;
+        private String password;
+        private String fullName;
+        private String position; // Vị trí / Chức vụ (ví dụ: Quản lý, Nhân viên bán hàng)
+        private String role;     // Vai trò / Quyền hạn (ví dụ: Admin, User)
+        private String phoneNumber;
+        private String address;
+
+        // Constructor
+        public Employee(int employeeId, String username, String password, String fullName,
+                        String position, String role, String phoneNumber, String address) {
+            this.employeeId = employeeId;
+            this.username = username;
+            this.password = password; // Lưu ý: Trong thực tế, password nên được hash
+            this.fullName = fullName;
+            this.position = position;
+            this.role = role;
+            this.phoneNumber = phoneNumber;
+            this.address = address;
+        }
+
+        // Getters
+        public int getEmployeeId() { return employeeId; }
+        public String getUsername() { return username; }
+        public String getPassword() { return password; }
+        public String getFullName() { return fullName; }
+        public String getPosition() { return position; }
+        public String getRole() { return role; }
+        public String getPhoneNumber() { return phoneNumber; }
+        public String getAddress() { return address; }
+
+        // Setters (nếu bạn cần cập nhật từng trường riêng lẻ, thường không dùng cho ID)
+        public void setUsername(String username) { this.username = username; }
+        public void setPassword(String password) { this.password = password; } // Trong thực tế, cần cẩn trọng
+        public void setFullName(String fullName) { this.fullName = fullName; }
+        public void setPosition(String position) { this.position = position; }
+        public void setRole(String role) { this.role = role; }
+        public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
+        public void setAddress(String address) { this.address = address; }
+    }
+    // -------------------------------------------------------------------------------------
+
+    // --- Lớp Promotion mới (Thêm vào đây) ---
+    public static class Promotion {
+        private int promotionId;
+        private String promotionCode;
+        private String promotionName;
+        private String description;
+        private double discountPercentage;
+        private double discountAmount;
+        private Date startDate;
+        private Date endDate;
+        private String status;
+
+        public Promotion(int promotionId, String promotionCode, String promotionName, String description,
+                         double discountPercentage, double discountAmount, Date startDate, Date endDate, String status) {
+            this.promotionId = promotionId;
+            this.promotionCode = promotionCode;
+            this.promotionName = promotionName;
+            this.description = description;
+            this.discountPercentage = discountPercentage;
+            this.discountAmount = discountAmount;
+            this.startDate = startDate;
+            this.endDate = endDate;
+            this.status = status;
+        }
+
+        // Getters and Setters for all fields
+        public int getPromotionId() { return promotionId; }
+        public void setPromotionId(int promotionId) { this.promotionId = promotionId; }
+        public String getPromotionCode() { return promotionCode; }
+        public void setPromotionCode(String promotionCode) { this.promotionCode = promotionCode; }
+        public String getPromotionName() { return promotionName; }
+        public void setPromotionName(String promotionName) { this.promotionName = promotionName; }
+        public String getDescription() { return description; }
+        public void setDescription(String description) { this.description = description; }
+        public double getDiscountPercentage() { return discountPercentage; }
+        public void setDiscountPercentage(double discountPercentage) { this.discountPercentage = discountPercentage; }
+        public double getDiscountAmount() { return discountAmount; }
+        public void setDiscountAmount(double discountAmount) { this.discountAmount = discountAmount; }
+        public Date getStartDate() { return startDate; }
+        public void setStartDate(Date startDate) { this.startDate = startDate; }
+        public Date getEndDate() { return endDate; }
+        public void setEndDate(Date endDate) { this.endDate = endDate; }
+        public String getStatus() { return status; }
+        public void setStatus(String status) { this.status = status; }
+    }
+    // -------------------------------------------------------------------------------------
+
+    // Constructor private để ngăn việc tạo instance từ bên ngoài.
+    private DAO() { // Đổi sang private
+    }
+
+    // Phương thức để lấy instance duy nhất của DAO (Singleton Pattern)
+    public static DAO getInstance() {
+        if (instance == null) {
+            synchronized (DAO.class) { // Double-checked locking cho an toàn đa luồng
+                if (instance == null) {
+                    instance = new DAO();
+                }
+            }
+        }
+        return instance;
+    }
+
+    /**
+     * Trả về một đối tượng Connection hợp lệ.
+     * Nếu kết nối chưa tồn tại hoặc đã đóng, nó sẽ cố gắng mở lại.
+     * @return Connection đối tượng kết nối database
+     */
+    public Connection getConnection() throws SQLException { // Ném SQLException
+        try {
+            // Kiểm tra nếu kết nối null hoặc đã đóng
+            if (connection == null || connection.isClosed()) {
+                LOGGER.info("Đang mở kết nối đến database...");
+                Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
+                connection = DriverManager.getConnection(DB_URL, USER, PASS);
+                LOGGER.info("Kết nối thành công đến database: Hoa");
+            }
+        } catch (ClassNotFoundException e) {
+            LOGGER.log(Level.SEVERE, "Không tìm thấy JDBC Driver: " + e.getMessage(), e);
+            throw new SQLException("Không tìm thấy JDBC Driver. Vui lòng kiểm tra classpath.", e);
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi kết nối database: " + e.getMessage(), e);
+            throw new SQLException("Kết nối CSDL thất bại: " + e.getMessage() +
+                      "\nVui lòng kiểm tra lại thông tin kết nối và trạng thái SQL Server.", e);
+        }
+        return connection;
+    }
+
+    // Phương thức addFlower
+    public boolean addFlower(String txtTenHoa, int txtGia, int SoLuong, Date ngayNhap,
+                             String mauSac, String loaiSanPham, String tenFileAnh) throws SQLException {
+        String sql = "INSERT INTO CSDL (txtTenHoa, txtGia, SoLuong, ngayNhap, mauSac, loaiSanPham, tenFileAnh) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, ?)";
+
+        try (Connection currentConnection = getConnection(); // Sử dụng try-with-resources
+             PreparedStatement pst = currentConnection.prepareStatement(sql)) {
+            pst.setString(1, txtTenHoa);
+            pst.setInt(2, txtGia);
+            pst.setInt(3, SoLuong);
+            pst.setDate(4, ngayNhap);
+            pst.setString(5, mauSac);
+            pst.setString(6, loaiSanPham);
+            pst.setString(7, tenFileAnh);
+
+            return pst.executeUpdate() > 0;
+        }
+    }
+
+    // Phương thức getAllFlowers
+    public List<Flower> getAllFlowers() throws SQLException {
+        List<Flower> flowers = new ArrayList<>();
+        String sql = "SELECT txtTenHoa, txtGia, SoLuong, ngayNhap, mauSac, loaiSanPham, tenFileAnh FROM CSDL";
+
+        try (Connection currentConnection = getConnection();
+             Statement st = currentConnection.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+
+            while (rs.next()) {
+                flowers.add(new Flower(
+                    rs.getString("txtTenHoa"),
+                    rs.getInt("txtGia"),
+                    rs.getInt("SoLuong"),
+                    rs.getDate("ngayNhap"),
+                    rs.getString("mauSac"),
+                    rs.getString("loaiSanPham"),
+                    rs.getString("tenFileAnh")
+                ));
+            }
+        }
+        return flowers;
+    }
+
+    // Phương thức deleteFlower
+    public boolean deleteFlower(String txtTenHoa) throws SQLException {
+        String sql = "DELETE FROM CSDL WHERE txtTenHoa = ?";
+
+        try (Connection currentConnection = getConnection();
+             PreparedStatement pst = currentConnection.prepareStatement(sql)) {
+            pst.setString(1, txtTenHoa);
+            return pst.executeUpdate() > 0;
+        }
+    }
+
+    // --- Phương thức: getAllOrders ---
+    public List<Order> getAllOrders() throws SQLException {
+        List<Order> orders = new ArrayList<>();
+        String sql = "SELECT order_id, customer_name, phone_number, address, order_date, total_amount, status, flower_name, quantity FROM Orders";
+        try (Connection currentConnection = getConnection();
+             PreparedStatement stmt = currentConnection.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+
+            while (rs.next()) {
+                orders.add(new Order(
+                    rs.getInt("order_id"),
+                    rs.getString("customer_name"),
+                    rs.getString("phone_number"),
+                    rs.getString("address"),
+                    rs.getDate("order_date"),
+                    rs.getDouble("total_amount"),
+                    rs.getString("status"),
+                    rs.getString("flower_name"),
+                    rs.getInt("quantity")
+                ));
+            }
+        }
+        return orders;
+    }
+
+    // --- Phương thức: addOrder ---
+    public boolean addOrder(String customerName, String phoneNumber, String address, Date orderDate, double totalAmount, String status, String flowerName, int quantity) throws SQLException {
+        String sql = "INSERT INTO Orders (customer_name, phone_number, address, order_date, total_amount, status, flower_name, quantity) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection currentConnection = getConnection();
+             PreparedStatement stmt = currentConnection.prepareStatement(sql)) {
+
+            stmt.setString(1, customerName);
+            stmt.setString(2, phoneNumber);
+            stmt.setString(3, address);
+            stmt.setDate(4, orderDate);
+            stmt.setDouble(5, totalAmount);
+            stmt.setString(6, status);
+            stmt.setString(7, flowerName);
+            stmt.setInt(8, quantity);
+
+            int rowsAffected = stmt.executeUpdate();
+            return rowsAffected > 0;
+        }
+    }
+
+    // --- Phương thức: deleteOrder ---
+    public boolean deleteOrder(int orderId) throws SQLException {
+        String sql = "DELETE FROM Orders WHERE order_id = ?";
+        try (Connection currentConnection = getConnection();
+             PreparedStatement stmt = currentConnection.prepareStatement(sql)) {
+
+            stmt.setInt(1, orderId);
+
+            int rowsAffected = stmt.executeUpdate();
+            return rowsAffected > 0;
+        }
+    }
+
+    // --- Phương thức: getAllEmployees ---
+    public List<Employee> getAllEmployees() throws SQLException {
+        List<Employee> employees = new ArrayList<>();
+        // Đảm bảo tên bảng và cột khớp với CSDL của bạn
+        String sql = "SELECT EmployeeId, Username, Password, FullName, Position, Role, PhoneNumber, Address FROM Employees";
+        try (Connection currentConnection = getConnection();
+             PreparedStatement stmt = currentConnection.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+
+            while (rs.next()) {
+                employees.add(new Employee(
+                    rs.getInt("EmployeeId"),
+                    rs.getString("Username"),
+                    rs.getString("Password"),
+                    rs.getString("FullName"),
+                    rs.getString("Position"),
+                    rs.getString("Role"),
+                    rs.getString("PhoneNumber"),
+                    rs.getString("Address")
+                ));
+            }
+        }
+        return employees;
+    }
+
+    // --- Phương thức: addEmployee ---
+    public boolean addEmployee(String username, String password, String fullName,
+                               String position, String role, String phoneNumber, String address) throws SQLException {
+        // Đảm bảo tên bảng và cột khớp với CSDL của bạn
+        String sql = "INSERT INTO Employees (Username, Password, FullName, Position, Role, PhoneNumber, Address) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        try (Connection currentConnection = getConnection();
+             PreparedStatement stmt = currentConnection.prepareStatement(sql)) {
+
+            stmt.setString(1, username);
+            stmt.setString(2, password); // Cảnh báo: Nên hash mật khẩu!
+            stmt.setString(3, fullName);
+            stmt.setString(4, position);
+            stmt.setString(5, role);
+            stmt.setString(6, phoneNumber);
+            stmt.setString(7, address);
+
+            int rowsAffected = stmt.executeUpdate();
+            return rowsAffected > 0;
+        }
+    }
+
+    // --- Phương thức: updateEmployee ---
+    public boolean updateEmployee(int employeeId, String username, String password, String fullName,
+                                  String position, String role, String phoneNumber, String address) throws SQLException {
+        // Đảm bảo tên bảng và cột khớp với CSDL của bạn
+        String sql = "UPDATE Employees SET Username = ?, Password = ?, FullName = ?, Position = ?, Role = ?, PhoneNumber = ?, Address = ? WHERE EmployeeId = ?";
+        try (Connection currentConnection = getConnection();
+             PreparedStatement stmt = currentConnection.prepareStatement(sql)) {
+
+            stmt.setString(1, username);
+            stmt.setString(2, password); // Cảnh báo: Nên hash mật khẩu!
+            stmt.setString(3, fullName);
+            stmt.setString(4, position);
+            stmt.setString(5, role);
+            stmt.setString(6, phoneNumber);
+            stmt.setString(7, address);
+            stmt.setInt(8, employeeId); // Điều kiện WHERE
+
+            int rowsAffected = stmt.executeUpdate();
+            return rowsAffected > 0;
+        }
+    }
+
+    // --- Phương thức: deleteEmployee ---
+    public boolean deleteEmployee(int employeeId) throws SQLException {
+        // Đảm bảo tên bảng và cột khớp với CSDL của bạn
+        String sql = "DELETE FROM Employees WHERE EmployeeId = ?";
+        try (Connection currentConnection = getConnection();
+             PreparedStatement stmt = currentConnection.prepareStatement(sql)) {
+
+            stmt.setInt(1, employeeId);
+
+            int rowsAffected = stmt.executeUpdate();
+            return rowsAffected > 0;
+        }
+    }
+
+    // --- Phương thức: authenticateUser (cho việc đăng nhập và phân quyền) ---
+    public Employee authenticateUser(String username, String password) throws SQLException {
+        String sql = "SELECT EmployeeId, Username, Password, FullName, Position, Role, PhoneNumber, Address FROM Employees WHERE Username = ? AND Password = ?";
+        try (Connection currentConnection = getConnection();
+             PreparedStatement stmt = currentConnection.prepareStatement(sql)) {
+
+            stmt.setString(1, username);
+            stmt.setString(2, password); // Cảnh báo: So sánh mật khẩu đã hash!
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return new Employee(
+                        rs.getInt("EmployeeId"),
+                        rs.getString("Username"),
+                        rs.getString("Password"),
+                        rs.getString("FullName"),
+                        rs.getString("Position"),
+                        rs.getString("Role"),
+                        rs.getString("PhoneNumber"),
+                        rs.getString("Address")
+                    );
+                }
+            }
+        }
+        return null; // Trả về null nếu không tìm thấy hoặc sai thông tin
+    }
+
+    // --- Bắt đầu các phương thức cho Promotion ---
+
+    public List<Promotion> getAllPromotions() throws SQLException {
+        List<Promotion> promotions = new ArrayList<>();
+        String sql = "SELECT promotion_id, code, name, description, discount_percentage, discount_amount, start_date, end_date, status FROM Promotions";
+        try (Connection currentConnection = getConnection();
+             PreparedStatement stmt = currentConnection.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+            while (rs.next()) {
+                promotions.add(new Promotion(
+                    rs.getInt("promotion_id"),
+                    rs.getString("code"),
+                    rs.getString("name"),
+                    rs.getString("description"),
+                    rs.getDouble("discount_percentage"),
+                    rs.getDouble("discount_amount"),
+                    rs.getDate("start_date"),
+                    rs.getDate("end_date"),
+                    rs.getString("status")
+                ));
+            }
+        }
+        return promotions;
+    }
+
+    public boolean addPromotion(Promotion promo) throws SQLException {
+        String sql = "INSERT INTO Promotions (code, name, description, discount_percentage, discount_amount, start_date, end_date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection currentConnection = getConnection();
+             PreparedStatement stmt = currentConnection.prepareStatement(sql)) {
+            stmt.setString(1, promo.getPromotionCode());
+            stmt.setString(2, promo.getPromotionName());
+            stmt.setString(3, promo.getDescription());
+            // Sử dụng setDouble cho cả hai trường, nếu là null trong database, cần xử lý trong code
+            // (ví dụ: nếu bạn muốn cho phép 0 hoặc NULL, hãy xử lý trong SQL và Java)
+            stmt.setDouble(4, promo.getDiscountPercentage());
+            stmt.setDouble(5, promo.getDiscountAmount());
+            stmt.setDate(6, promo.getStartDate());
+            stmt.setDate(7, promo.getEndDate());
+            stmt.setString(8, promo.getStatus());
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            // Kiểm tra lỗi trùng lặp mã khuyến mãi nếu cần
+            if (e.getSQLState().startsWith("23")) { // SQLSTATE cho vi phạm ràng buộc toàn vẹn (ví dụ UNIQUE)
+                LOGGER.log(Level.WARNING, "Mã khuyến mãi đã tồn tại: " + promo.getPromotionCode(), e);
+                throw new SQLException("Mã khuyến mãi '" + promo.getPromotionCode() + "' đã tồn tại. Vui lòng chọn mã khác.", e);
+            }
+            LOGGER.log(Level.SEVERE, "Lỗi khi thêm chương trình khuyến mãi: " + e.getMessage(), e);
+            throw e; // Ném lại lỗi để tầng gọi xử lý
+        }
+    }
+
+    public boolean updatePromotion(Promotion promo) throws SQLException {
+        String sql = "UPDATE Promotions SET code=?, name=?, description=?, discount_percentage=?, discount_amount=?, start_date=?, end_date=?, status=? WHERE promotion_id=?";
+        try (Connection currentConnection = getConnection();
+             PreparedStatement stmt = currentConnection.prepareStatement(sql)) {
+            stmt.setString(1, promo.getPromotionCode());
+            stmt.setString(2, promo.getPromotionName());
+            stmt.setString(3, promo.getDescription());
+            stmt.setDouble(4, promo.getDiscountPercentage());
+            stmt.setDouble(5, promo.getDiscountAmount());
+            stmt.setDate(6, promo.getStartDate());
+            stmt.setDate(7, promo.getEndDate());
+            stmt.setString(8, promo.getStatus());
+            stmt.setInt(9, promo.getPromotionId());
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            // Kiểm tra lỗi trùng lặp mã khuyến mãi khi cập nhật
+            if (e.getSQLState().startsWith("23")) { // SQLSTATE cho vi phạm ràng buộc toàn vẹn (ví dụ UNIQUE)
+                LOGGER.log(Level.WARNING, "Mã khuyến mãi đã tồn tại khi cập nhật: " + promo.getPromotionCode(), e);
+                throw new SQLException("Mã khuyến mãi '" + promo.getPromotionCode() + "' đã tồn tại cho một khuyến mãi khác. Vui lòng chọn mã khác.", e);
+            }
+            LOGGER.log(Level.SEVERE, "Lỗi khi cập nhật chương trình khuyến mãi: " + e.getMessage(), e);
+            throw e; // Ném lại lỗi để tầng gọi xử lý
+        }
+    }
+
+    public boolean deletePromotion(int promotionId) throws SQLException {
+        String sql = "DELETE FROM Promotions WHERE promotion_id=?";
+        try (Connection currentConnection = getConnection();
+             PreparedStatement stmt = currentConnection.prepareStatement(sql)) {
+            stmt.setInt(1, promotionId);
+            return stmt.executeUpdate() > 0;
+        }
+    }
+    // --- Kết thúc các phương thức cho Promotion ---
+
+
+    // Phương thức closeConnection
+    public void closeConnection() {
+        if (connection != null) {
+            try {
+                if (!connection.isClosed()) {
+                    connection.close();
+                    LOGGER.info("Đã đóng kết nối database.");
+                }
+            } catch (SQLException e) {
+                LOGGER.log(Level.SEVERE, "Lỗi khi đóng kết nối: " + e.getMessage(), e);
+                showError("Lỗi khi đóng kết nối: " + e.getMessage());
+            }
+        }
+    }
+
+    // Đổi phương thức showError để nó không thoát ứng dụng nữa
+    private void showError(String message) {
+        JOptionPane.showMessageDialog(null, message, "Lỗi", JOptionPane.ERROR_MESSAGE);
+        System.err.println(message);
+    }
+}

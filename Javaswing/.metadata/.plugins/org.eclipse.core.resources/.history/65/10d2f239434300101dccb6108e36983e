@@ -1,0 +1,73 @@
+package JFrame;
+
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+
+public class DAO {
+    private Connection conn;
+    
+    public DAO() {
+        try {
+            Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
+            conn = DriverManager.getConnection(
+                "jdbc:sqlserver://localhost:1433;databaseName=Hoa;user=sa;password=1102;encrypt=true;trustServerCertificate=true");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+    
+    public boolean addFlower(String txtTenHoa, int txtGia) {
+        String sql = "INSERT INTO dbo.CSDL (txtTenHoa, txtGia) VALUES (?, ?)";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, txtTenHoa);
+            stmt.setInt(2, txtGia);
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+    
+    public List<Flower> getAllFlowers() {
+        List<Flower> flowers = new ArrayList<>();
+        String sql = "SELECT txtTenHoa, txtGia FROM dbo.CSDL";
+        try (PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+            
+            while (rs.next()) {
+                flowers.add(new Flower(
+                    rs.getString("txtTenHoa"),
+                    rs.getInt("txtGia")
+                ));
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return flowers;
+    }
+    
+    public boolean deleteFlower(String txtTenHoa) {
+        String sql = "DELETE FROM dbo.CSDL WHERE txtTenHoa = ?";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, txtTenHoa);
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+    
+    public static class Flower {
+        private String txtTenHoa;
+        private int txtGia;
+        
+        public Flower(String txtTenHoa, int txtGia) {
+            this.txtTenHoa = txtTenHoa;
+            this.txtGia = txtGia;
+        }
+        
+        public String getTenHoa() { return txtTenHoa; }
+        public int getGia() { return txtGia; }
+    }
+}

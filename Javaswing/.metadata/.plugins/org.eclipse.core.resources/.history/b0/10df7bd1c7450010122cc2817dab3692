@@ -1,0 +1,593 @@
+package JFrame;
+
+import javax.swing.*;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import javax.swing.table.*;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.sql.Date;
+import javax.imageio.ImageIO;
+import javax.swing.filechooser.FileNameExtensionFilter;
+
+/**
+ * Lớp Demo là giao diện người dùng chính để quản lý thông tin hoa trong shop.
+ * Nó cho phép người dùng thêm, xóa hoa và xem danh sách hoa.
+ */
+public class Demo extends JFrame {
+    private DAO dao; // Đối tượng DAO để tương tác với cơ sở dữ liệu
+    private JTable table; // Bảng hiển thị danh sách hoa
+    private DefaultTableModel model; // Model cho bảng
+    private JTextField txtTenHoa, txtGia, txtSoLuong, txtNgayNhap, txtMauSac; // Các trường nhập liệu
+    private BufferedImage backgroundImage; // Ảnh nền của JFrame
+    private JComboBox<String> comboLoaiSP; // Combobox cho loại sản phẩm
+    private JLabel lblPreview; // Label để hiển thị ảnh xem trước
+    private JButton btnChonAnh; // Nút chọn ảnh
+    private String tenFileAnh = "default_flower.jpg"; // Tên file ảnh mặc định
+
+    // Hằng số cho kích thước và màu sắc
+    private static final Dimension IMAGE_SIZE = new Dimension(150, 150);
+    private static final Color DARK_PINK = new Color(255, 20, 147);
+    private static final Color LIGHT_PINK = new Color(255, 182, 193);
+    private static final Color LIGHT_BG = new Color(255, 240, 245);
+    private static final Color TEXT_COLOR = new Color(255, 20, 147);
+
+    /**
+     * Constructor của lớp Demo.
+     * Khởi tạo đối tượng DAO, thiết lập giao diện người dùng và tải dữ liệu ban đầu.
+     */
+    public Demo() {
+        dao = new DAO();
+        initializeUI();
+        loadDuLieu();
+    }
+
+    /**
+     * Khởi tạo các thành phần giao diện người dùng.
+     */
+    private void initializeUI() {
+        setupFrame();
+        setupBackground();
+        setupMainPanel();
+    }
+
+    /**
+     * Thiết lập các thuộc tính cơ bản cho JFrame.
+     */
+    private void setupFrame() {
+        setTitle("QUẢN LÝ SHOP HOA");
+        setSize(900, 600);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null); // Hiển thị cửa sổ ở giữa màn hình
+    }
+
+    /**
+     * Thiết lập ảnh nền cho JFrame.
+     */
+    private void setupBackground() {
+        try {
+            backgroundImage = ImageIO.read(new File("resources/images/background.jpg"));
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Không tìm thấy ảnh nền", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            e.printStackTrace(); // In lỗi để gỡ lỗi
+        }
+
+        JPanel backgroundPanel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                if (backgroundImage != null) {
+                    g.drawImage(backgroundImage, 0, 0, getWidth(), getHeight(), this);
+                }
+            }
+        };
+        backgroundPanel.setLayout(new BorderLayout());
+        setContentPane(backgroundPanel);
+    }
+
+    /**
+     * Thiết lập panel chính chứa tất cả các thành phần UI khác.
+     */
+    private void setupMainPanel() {
+        JPanel mainPanel = new JPanel();
+        mainPanel.setOpaque(false); // Đặt trong suốt để hiển thị ảnh nền
+        mainPanel.setLayout(new BorderLayout(20, 20)); // Khoảng cách giữa các thành phần
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(30, 30, 30, 30)); // Padding xung quanh
+
+        // Panel phía Bắc chứa tiêu đề và nút Menu
+        JPanel northPanel = new JPanel(new BorderLayout());
+        northPanel.setOpaque(false);
+
+        JButton btnMenu = createStyledButton("Menu", () -> {
+            this.dispose(); // Đóng cửa sổ hiện tại
+            new MenuFrame().setVisible(true); // Mở cửa sổ MenuFrame
+        });
+        btnMenu.setPreferredSize(new Dimension(100, 30)); // Kích thước nút Menu
+
+        northPanel.add(btnMenu, BorderLayout.WEST);
+        northPanel.add(createTitleLabel(), BorderLayout.CENTER);
+
+        mainPanel.add(northPanel, BorderLayout.NORTH);
+        mainPanel.add(createTablePanel(), BorderLayout.CENTER);
+        mainPanel.add(createFormPanel(), BorderLayout.WEST);
+
+        ((JPanel)getContentPane()).add(mainPanel, BorderLayout.CENTER);
+    }
+
+    /**
+     * Tạo và trả về một JLabel cho tiêu đề của ứng dụng.
+     *
+     * @return JLabel tiêu đề.
+     */
+    private JLabel createTitleLabel() {
+        JLabel lblTitle = new JLabel("QUẢN LÝ SHOP HOA", SwingConstants.CENTER);
+        lblTitle.setFont(new Font("Arial", Font.BOLD, 24));
+        lblTitle.setForeground(DARK_PINK);
+        lblTitle.setBorder(BorderFactory.createEmptyBorder(0, 0, 20, 0)); // Padding dưới
+        return lblTitle;
+    }
+
+    /**
+     * Tạo và trả về một JScrollPane chứa bảng hiển thị dữ liệu hoa.
+     *
+     * @return JScrollPane chứa JTable.
+     */
+    private JScrollPane createTablePanel() {
+        model = new DefaultTableModel(new Object[]{"TÊN HOA", "GIÁ (VNĐ)", "SỐ LƯỢNG", "NGÀY NHẬP", "MÀU SẮC", "LOẠI SP", "ẢNH"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false; // Không cho phép chỉnh sửa trực tiếp trên bảng
+            }
+
+            @Override
+            public Class<?> getColumnClass(int columnIndex) {
+                // Cột 'ẢNH' sẽ hiển thị ImageIcon
+                return columnIndex == 6 ? ImageIcon.class : Object.class;
+            }
+        };
+
+        table = new JTable(model) {
+            @Override
+            public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
+                Component c = super.prepareRenderer(renderer, row, column);
+                ((JComponent)c).setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
+
+                // Màu nền mặc định
+                Color bg = row % 2 == 0 ? LIGHT_BG : Color.WHITE;
+
+                // Kiểm tra loại sản phẩm để đổi màu nền hàng
+                String loaiSP = (String) model.getValueAt(row, 5);
+                if ("Hàng bán chạy".equals(loaiSP)) {
+                    bg = new Color(255, 220, 220); // Hồng nhạt cho hàng bán chạy
+                } else if ("Hàng mới nhất".equals(loaiSP)) {
+                    bg = new Color(220, 255, 220); // Xanh nhạt cho hàng mới nhất
+                }
+
+                c.setBackground(bg);
+                c.setForeground(TEXT_COLOR);
+
+                // Màu khi chọn hàng
+                if (isRowSelected(row)) {
+                    c.setBackground(LIGHT_PINK);
+                    c.setForeground(Color.WHITE);
+                }
+                return c;
+            }
+        };
+
+        // Custom renderer cho cột ảnh
+        table.setDefaultRenderer(ImageIcon.class, new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                                                           boolean isSelected, boolean hasFocus, int row, int column) {
+                JLabel label = new JLabel();
+                if (value != null) {
+                    label.setIcon((ImageIcon) value);
+                }
+                label.setHorizontalAlignment(JLabel.CENTER);
+                return label;
+            }
+        });
+
+        table.setRowHeight(80); // Tăng chiều cao hàng để ảnh hiển thị đẹp hơn
+        table.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        table.setSelectionBackground(LIGHT_PINK);
+        table.setShowGrid(false); // Ẩn lưới
+
+        // Header của bảng
+        JTableHeader header = table.getTableHeader();
+        header.setFont(new Font("Arial", Font.BOLD, 14));
+        header.setBackground(DARK_PINK);
+        header.setForeground(Color.WHITE);
+        header.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                                                           boolean isSelected, boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
+                setHorizontalAlignment(SwingConstants.CENTER); // Căn giữa tiêu đề cột
+                return this;
+            }
+        });
+
+        JScrollPane scrollPane = new JScrollPane(table);
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
+        return scrollPane;
+    }
+
+    /**
+     * Tạo và trả về JPanel chứa form nhập liệu và các nút thao tác.
+     *
+     * @return JPanel chứa form.
+     */
+    private JPanel createFormPanel() {
+        JPanel formPanel = new JPanel();
+        formPanel.setOpaque(false);
+        formPanel.setLayout(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(10, 10, 10, 10); // Khoảng cách giữa các thành phần
+        gbc.anchor = GridBagConstraints.WEST; // Căn chỉnh trái
+
+        // Các thành phần nhập liệu (Labels và TextFields)
+        JLabel lblAnh = new JLabel("Ảnh sản phẩm:");
+        JLabel lblTenHoa = new JLabel("Tên hoa:");
+        JLabel lblGia = new JLabel("Giá (VNĐ):");
+        JLabel lblSoLuong = new JLabel("Số lượng:");
+        JLabel lblNgayNhap = new JLabel("Ngày nhập (yyyy-MM-dd):");
+        JLabel lblMauSac = new JLabel("Màu sắc:");
+        JLabel lblLoaiSP = new JLabel("Loại sản phẩm:");
+
+        // Thiết lập font và màu cho các label
+        for (JLabel lbl : new JLabel[]{lblAnh, lblTenHoa, lblGia, lblSoLuong, lblNgayNhap, lblMauSac, lblLoaiSP}) {
+            lbl.setFont(new Font("Arial", Font.BOLD, 14));
+            lbl.setForeground(TEXT_COLOR);
+        }
+
+        txtTenHoa = new JTextField(15);
+        txtGia = new JTextField(15);
+        txtSoLuong = new JTextField(15);
+        txtNgayNhap = new JTextField(15);
+        txtMauSac = new JTextField(15);
+
+        // Thiết lập style cho các textfield
+        for (JTextField txt : new JTextField[]{txtTenHoa, txtGia, txtSoLuong, txtNgayNhap, txtMauSac}) {
+            styleTextField(txt);
+        }
+
+        // Combobox loại sản phẩm
+        String[] loaiSPOptions = {"Không có", "Hàng bán chạy", "Hàng mới nhất"};
+        comboLoaiSP = new JComboBox<>(loaiSPOptions);
+        comboLoaiSP.setFont(new Font("Arial", Font.PLAIN, 14));
+        comboLoaiSP.setBackground(Color.WHITE);
+        comboLoaiSP.setForeground(TEXT_COLOR);
+        comboLoaiSP.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(LIGHT_PINK, 2),
+            BorderFactory.createEmptyBorder(5, 10, 5, 10)
+        ));
+
+        // Panel hiển thị ảnh preview
+        lblPreview = new JLabel();
+        lblPreview.setPreferredSize(IMAGE_SIZE);
+        lblPreview.setBorder(BorderFactory.createLineBorder(LIGHT_PINK, 2));
+        lblPreview.setHorizontalAlignment(SwingConstants.CENTER);
+        lblPreview.setVerticalAlignment(SwingConstants.CENTER);
+        loadDefaultImage(); // Tải ảnh mặc định khi khởi tạo
+
+        btnChonAnh = createStyledButton("Chọn ảnh", this::chonAnh);
+        btnChonAnh.setPreferredSize(new Dimension(120, 30));
+
+        JPanel imagePanel = new JPanel(new BorderLayout(5, 5));
+        imagePanel.setOpaque(false);
+        imagePanel.add(lblPreview, BorderLayout.CENTER);
+        imagePanel.add(btnChonAnh, BorderLayout.SOUTH);
+
+        // Nút thao tác (Thêm, Xóa)
+        JButton btnThem = createStyledButton("THÊM", this::themHoa);
+        JButton btnXoa = createStyledButton("XÓA", this::xoaHoa);
+
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 20, 0));
+        buttonPanel.setOpaque(false);
+        buttonPanel.add(btnThem);
+        buttonPanel.add(btnXoa);
+
+        // Thêm các thành phần vào form panel sử dụng GridBagLayout
+        int row = 0;
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblAnh, gbc);
+        gbc.gridx = 1;
+        formPanel.add(imagePanel, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblTenHoa, gbc);
+        gbc.gridx = 1;
+        formPanel.add(txtTenHoa, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblGia, gbc);
+        gbc.gridx = 1;
+        formPanel.add(txtGia, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblSoLuong, gbc);
+        gbc.gridx = 1;
+        formPanel.add(txtSoLuong, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblNgayNhap, gbc);
+        gbc.gridx = 1;
+        formPanel.add(txtNgayNhap, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblMauSac, gbc);
+        gbc.gridx = 1;
+        formPanel.add(txtMauSac, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row++;
+        formPanel.add(lblLoaiSP, gbc);
+        gbc.gridx = 1;
+        formPanel.add(comboLoaiSP, gbc);
+
+        gbc.gridx = 0; gbc.gridy = row;
+        gbc.gridwidth = 2; // Nút trải rộng 2 cột
+        formPanel.add(buttonPanel, gbc);
+
+        return formPanel;
+    }
+
+    /**
+     * Tải và hiển thị ảnh mặc định lên lblPreview.
+     */
+    private void loadDefaultImage() {
+        try {
+            BufferedImage img = ImageIO.read(new File("resources/images/default_flower.jpg"));
+            ImageIcon icon = new ImageIcon(img.getScaledInstance(
+                IMAGE_SIZE.width, IMAGE_SIZE.height, Image.SCALE_SMOOTH));
+            lblPreview.setIcon(icon);
+        } catch (Exception e) {
+            lblPreview.setText("Không tìm thấy ảnh"); // Hiển thị text nếu không tải được ảnh
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Mở hộp thoại chọn file để người dùng chọn ảnh sản phẩm.
+     * Ảnh được chọn sẽ được sao chép vào thư mục 'resources/images'.
+     */
+    private void chonAnh() {
+        JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setDialogTitle("Chọn ảnh sản phẩm");
+        fileChooser.setAcceptAllFileFilterUsed(false); // Chỉ cho phép chọn file ảnh
+
+        // Thiết lập bộ lọc chỉ cho phép chọn file ảnh
+        FileNameExtensionFilter filter = new FileNameExtensionFilter(
+            "Image files", ImageIO.getReaderFileSuffixes());
+        fileChooser.addChoosableFileFilter(filter);
+
+        // Đặt thư mục hiện tại là thư mục chứa project để dễ truy cập 'resources/images'
+        fileChooser.setCurrentDirectory(new File(System.getProperty("user.dir")));
+
+        int returnValue = fileChooser.showOpenDialog(this);
+        if (returnValue == JFileChooser.APPROVE_OPTION) {
+            File selectedFile = fileChooser.getSelectedFile();
+            tenFileAnh = selectedFile.getName(); // Lấy tên file ảnh
+            System.out.println("Đã chọn ảnh: " + tenFileAnh); // Debug
+
+            try {
+                // Tạo thư mục 'resources/images' nếu chưa tồn tại
+                File imageDir = new File("resources/images");
+                if (!imageDir.exists()) {
+                    imageDir.mkdirs();
+                }
+
+                // Sao chép file ảnh vào thư mục resources/images
+                File destFile = new File(imageDir, tenFileAnh);
+                Files.copy(selectedFile.toPath(), destFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+
+                // Hiển thị ảnh đã chọn lên lblPreview
+                BufferedImage img = ImageIO.read(selectedFile);
+                ImageIcon icon = new ImageIcon(img.getScaledInstance(
+                    IMAGE_SIZE.width, IMAGE_SIZE.height, Image.SCALE_SMOOTH));
+                lblPreview.setIcon(icon);
+            } catch (Exception e) {
+                JOptionPane.showMessageDialog(this,
+                    "Không thể tải ảnh: " + e.getMessage(),
+                    "Lỗi", JOptionPane.ERROR_MESSAGE);
+                e.printStackTrace();
+            }
+        }
+    }
+
+    /**
+     * Áp dụng kiểu dáng (font, border, màu sắc) cho JTextField.
+     *
+     * @param textField JTextField cần được tạo kiểu.
+     */
+    private void styleTextField(JTextField textField) {
+        textField.setFont(new Font("Arial", Font.PLAIN, 14));
+        textField.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(LIGHT_PINK, 2),
+            BorderFactory.createEmptyBorder(5, 10, 5, 10)
+        ));
+        textField.setBackground(Color.WHITE);
+        textField.setForeground(TEXT_COLOR);
+    }
+
+    /**
+     * Tạo và trả về một JButton đã được tạo kiểu với hành động cụ thể.
+     *
+     * @param text Văn bản hiển thị trên nút.
+     * @param action Hành động sẽ được thực hiện khi nút được nhấn.
+     * @return JButton đã được tạo kiểu.
+     */
+    private JButton createStyledButton(String text, Runnable action) {
+        JButton btn = new JButton(text);
+        btn.setFont(new Font("Arial", Font.BOLD, 14));
+        btn.setBackground(DARK_PINK);
+        btn.setForeground(Color.WHITE);
+        btn.setBorderPainted(false); // Không vẽ border
+        btn.setFocusPainted(false); // Không vẽ viền khi focus
+        btn.setCursor(new Cursor(Cursor.HAND_CURSOR)); // Đổi con trỏ thành hình bàn tay
+        btn.setPreferredSize(new Dimension(120, 40)); // Kích thước nút
+        btn.addActionListener(e -> action.run()); // Gán hành động
+        return btn;
+    }
+
+    /**
+     * Tải dữ liệu hoa từ cơ sở dữ liệu và hiển thị lên bảng.
+     * Bao gồm cả việc tải và hiển thị ảnh thumbnail cho mỗi hoa.
+     */
+    private void loadDuLieu() {
+        model.setRowCount(0); // Xóa tất cả các hàng hiện có trong bảng
+        for (DAO.Flower flower : dao.getAllFlowers()) {
+            ImageIcon icon = null;
+            String fileName = flower.getTenFileAnh(); // Lấy tên file ảnh từ đối tượng Flower
+
+            System.out.println("Đang tải ảnh: " + fileName); // Debug
+
+            try {
+                if (fileName == null || fileName.trim().isEmpty()) {
+                    throw new Exception("Tên ảnh rỗng hoặc null.");
+                }
+
+                File imageFile = new File("resources/images/" + fileName);
+                if (imageFile.exists()) {
+                    BufferedImage img = ImageIO.read(imageFile);
+                    // Resize ảnh để vừa với ô trong bảng (ví dụ 50x50)
+                    icon = new ImageIcon(img.getScaledInstance(50, 50, Image.SCALE_SMOOTH));
+                    System.out.println("Đã tải ảnh thành công: " + fileName);
+                } else {
+                    System.out.println("Không tìm thấy ảnh tại: " + imageFile.getAbsolutePath());
+                    throw new Exception("File ảnh không tồn tại.");
+                }
+            } catch (Exception e) {
+                System.out.println("Lỗi khi tải ảnh cho " + (fileName != null ? fileName : "hoa không tên file") + ": " + e.getMessage());
+                try {
+                    // Nếu có lỗi, cố gắng tải ảnh mặc định
+                    BufferedImage img = ImageIO.read(new File("resources/images/default_flower.jpg"));
+                    icon = new ImageIcon(img.getScaledInstance(50, 50, Image.SCALE_SMOOTH));
+                    System.out.println("Sử dụng ảnh mặc định.");
+                } catch (Exception ex) {
+                    System.out.println("Lỗi khi tải ảnh mặc định: " + ex.getMessage());
+                    icon = null; // Nếu cả ảnh mặc định cũng lỗi, để icon là null
+                }
+            }
+
+            // Thêm hàng vào bảng
+            model.addRow(new Object[]{
+                flower.getTxtTenHoa(),
+                flower.getTxtGia(),
+                flower.getSoLuong(),
+                flower.getNgayNhap(),
+                flower.getMauSac(),
+                flower.getLoaiSanPham(),
+                icon // Thêm ImageIcon vào cột ảnh
+            });
+        }
+    }
+
+    /**
+     * Xử lý sự kiện khi nhấn nút "THÊM".
+     * Lấy dữ liệu từ các trường nhập liệu, kiểm tra hợp lệ và thêm hoa vào cơ sở dữ liệu.
+     */
+    private void themHoa() {
+        String tenHoa = txtTenHoa.getText().trim();
+        String giaStr = txtGia.getText().trim();
+        String soLuongStr = txtSoLuong.getText().trim();
+        String ngayNhapStr = txtNgayNhap.getText().trim();
+        String mauSac = txtMauSac.getText().trim();
+        String loaiSanPham = (String) comboLoaiSP.getSelectedItem();
+
+        // Kiểm tra xem đã có ảnh được chọn chưa. Nếu không, sử dụng ảnh mặc định.
+        // tenFileAnh đã được cập nhật trong chonAnh() hoặc vẫn là 'default_flower.jpg'
+        if (tenFileAnh == null || tenFileAnh.isEmpty()) {
+            tenFileAnh = "default_flower.jpg";
+        }
+
+        // Kiểm tra các trường bắt buộc
+        if (tenHoa.isEmpty() || giaStr.isEmpty() || soLuongStr.isEmpty() || ngayNhapStr.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ thông tin bắt buộc (Tên, Giá, Số lượng, Ngày nhập)", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        try {
+            int gia = Integer.parseInt(giaStr);
+            int soLuong = Integer.parseInt(soLuongStr);
+            Date ngayNhap = Date.valueOf(ngayNhapStr); // Chuyển đổi String sang java.sql.Date
+
+            System.out.println("Tên file ảnh trước khi thêm vào DB: " + tenFileAnh); // Debug
+
+            // Gọi phương thức thêm hoa từ DAO
+            if (dao.addFlower(tenHoa, gia, soLuong, ngayNhap, mauSac, loaiSanPham, tenFileAnh)) {
+                JOptionPane.showMessageDialog(this, "Thêm hoa thành công!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+                System.out.println("Thêm thành công với ảnh: " + tenFileAnh);
+                loadDuLieu(); // Tải lại dữ liệu sau khi thêm
+                // Reset các trường nhập liệu
+                txtTenHoa.setText("");
+                txtGia.setText("");
+                txtSoLuong.setText("");
+                txtNgayNhap.setText("");
+                txtMauSac.setText("");
+                comboLoaiSP.setSelectedIndex(0); // Đặt lại combobox về lựa chọn đầu tiên
+                loadDefaultImage(); // Đặt lại ảnh preview về mặc định
+                tenFileAnh = "default_flower.jpg"; // Reset tên file ảnh về mặc định cho lần thêm tiếp theo
+            } else {
+                JOptionPane.showMessageDialog(this, "Không thể thêm hoa. Vui lòng kiểm tra lại.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Giá và số lượng phải là số nguyên hợp lệ.", "Lỗi nhập liệu", JOptionPane.ERROR_MESSAGE);
+            e.printStackTrace();
+        } catch (IllegalArgumentException e) {
+            JOptionPane.showMessageDialog(this, "Ngày nhập không đúng định dạng YYYY-MM-DD. Ví dụ: 2023-10-27", "Lỗi nhập liệu", JOptionPane.ERROR_MESSAGE);
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Xử lý sự kiện khi nhấn nút "XÓA".
+     * Lấy tên hoa từ hàng được chọn trong bảng và xóa hoa khỏi cơ sở dữ liệu.
+     */
+    private void xoaHoa() {
+        int selectedRow = table.getSelectedRow(); // Lấy chỉ số hàng được chọn
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn hoa cần xóa từ bảng.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        // Lấy tên hoa từ cột đầu tiên của hàng được chọn
+        String tenHoaCanXoa = (String) model.getValueAt(selectedRow, 0);
+
+        int confirm = JOptionPane.showConfirmDialog(this,
+            "Bạn có chắc chắn muốn xóa hoa '" + tenHoaCanXoa + "' không?",
+            "Xác nhận xóa", JOptionPane.YES_NO_OPTION);
+
+        if (confirm == JOptionPane.YES_OPTION) {
+            if (dao.deleteFlower(tenHoaCanXoa)) {
+                JOptionPane.showMessageDialog(this, "Xóa hoa thành công!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+                loadDuLieu(); // Tải lại dữ liệu sau khi xóa
+            } else {
+                JOptionPane.showMessageDialog(this, "Không thể xóa hoa. Vui lòng thử lại.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    /**
+     * Phương thức main để chạy ứng dụng.
+     * Đảm bảo rằng UI được khởi tạo trên Event Dispatch Thread (EDT).
+     *
+     * @param args Đối số dòng lệnh (không sử dụng).
+     */
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                // Thiết lập Look and Feel của hệ thống để giao diện đẹp hơn
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            new Demo().setVisible(true); // Tạo và hiển thị cửa sổ Demo
+        });
+    }
+}

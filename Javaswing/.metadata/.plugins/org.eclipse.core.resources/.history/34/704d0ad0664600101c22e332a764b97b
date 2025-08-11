@@ -1,0 +1,305 @@
+package JFrame;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Date; // Cần import Date cho java.sql.Date
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javax.swing.JOptionPane;
+
+public class DAO {
+    private static DAO instance;
+    private Connection connection; // Đổi tên biến 'conn' thành 'connection' cho rõ ràng và nhất quán
+
+    // Thông tin kết nối của bạn
+    private static final String DB_URL = "jdbc:sqlserver://localhost:1433;" +
+                                         "databaseName=Hoa;" + // Đảm bảo đây là tên database chính xác của bạn
+                                         "encrypt=true;" +
+                                         "trustServerCertificate=true";
+    private static final String USER = "sa";
+    private static final String PASS = "1102"; // Mật khẩu của bạn
+
+    private static final Logger LOGGER = Logger.getLogger(DAO.class.getName());
+
+    // --- Lớp Flower (không thay đổi, vẫn đặt bên trong DAO hoặc tách ra file riêng nếu muốn) ---
+    public static class Flower {
+        private String txtTenHoa;
+        private int txtGia;
+        private int SoLuong;
+        private Date ngayNhap;
+        private String mauSac;
+        private String loaiSanPham;
+        private String tenFileAnh;
+
+        public Flower(String txtTenHoa, int txtGia, int SoLuong, Date ngayNhap,
+                      String mauSac, String loaiSanPham, String tenFileAnh) {
+            this.txtTenHoa = txtTenHoa;
+            this.txtGia = txtGia;
+            this.SoLuong = SoLuong;
+            this.ngayNhap = ngayNhap;
+            this.mauSac = mauSac;
+            this.loaiSanPham = loaiSanPham;
+            this.tenFileAnh = tenFileAnh;
+        }
+
+        public String getTxtTenHoa() { return txtTenHoa; }
+        public int getTxtGia() { return txtGia; }
+        public int getSoLuong() { return SoLuong; }
+        public Date getNgayNhap() { return ngayNhap; }
+        public String getMauSac() { return mauSac; }
+        public String getLoaiSanPham() { return loaiSanPham; }
+        public String getTenFileAnh() { return tenFileAnh; }
+    }
+    // -------------------------------------------------------------------------------------
+
+    // --- Lớp Order (MỚI - Đã thêm vào theo yêu cầu) ---
+    public static class Order {
+        private int orderId;
+        private String customerName;
+        private String phoneNumber;
+        private String address;
+        private Date orderDate;
+        private double totalAmount;
+        private String status;
+        private String flowerName; // Giả định lưu tên hoa trực tiếp trong đơn hàng
+        private int quantity;     // Giả định lưu số lượng hoa trực tiếp trong đơn hàng
+
+        public Order(int orderId, String customerName, String phoneNumber, String address, Date orderDate, double totalAmount, String status, String flowerName, int quantity) {
+            this.orderId = orderId;
+            this.customerName = customerName;
+            this.phoneNumber = phoneNumber;
+            this.address = address;
+            this.orderDate = orderDate;
+            this.totalAmount = totalAmount;
+            this.status = status;
+            this.flowerName = flowerName;
+            this.quantity = quantity;
+        }
+
+        // Getters for all fields
+        public int getOrderId() { return orderId; }
+        public String getCustomerName() { return customerName; }
+        public String getPhoneNumber() { return phoneNumber; }
+        public String getAddress() { return address; }
+        public Date getOrderDate() { return orderDate; }
+        public double getTotalAmount() { return totalAmount; }
+        public String getStatus() { return status; }
+        public String getFlowerName() { return flowerName; }
+        public int getQuantity() { return quantity; }
+    }
+    // -------------------------------------------------------------------------------------
+
+    // Constructor private để ngăn việc tạo instance từ bên ngoài.
+    public DAO() {
+        // Không gọi DriverManager.getConnection ở đây.
+        // Việc này sẽ được xử lý trong phương thức getConnection() để đảm bảo
+        // rằng kết nối luôn được kiểm tra và mở lại nếu cần.
+    }
+
+    // Phương thức để lấy instance duy nhất của DAO (Singleton Pattern)
+    public static DAO getInstance() {
+        if (instance == null) {
+            synchronized (DAO.class) { // Double-checked locking cho an toàn đa luồng
+                if (instance == null) {
+                    instance = new DAO();
+                }
+            }
+        }
+        return instance;
+    }
+
+    /**
+     * Trả về một đối tượng Connection hợp lệ.
+     * Nếu kết nối chưa tồn tại hoặc đã đóng, nó sẽ cố gắng mở lại.
+     * @return Connection đối tượng kết nối database
+     */
+    public Connection getConnection() {
+        try {
+            // Kiểm tra nếu kết nối null hoặc đã đóng
+            if (connection == null || connection.isClosed()) {
+                LOGGER.info("Đang mở kết nối đến database...");
+                // Đảm bảo driver được tải. Class.forName() chỉ cần gọi 1 lần khi khởi động JVM.
+                Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
+                connection = DriverManager.getConnection(DB_URL, USER, PASS);
+                LOGGER.info("Kết nối thành công đến database: Hoa");
+            }
+        } catch (ClassNotFoundException e) {
+            LOGGER.log(Level.SEVERE, "Không tìm thấy JDBC Driver: " + e.getMessage(), e);
+            showError("Không tìm thấy JDBC Driver. Vui lòng kiểm tra classpath.");
+            System.exit(1); // Thoát ứng dụng
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi kết nối database: " + e.getMessage(), e);
+            showError("Kết nối CSDL thất bại: " + e.getMessage() +
+                      "\nVui lòng kiểm tra lại thông tin kết nối và trạng thái SQL Server.");
+            System.exit(1); // Thoát ứng dụng
+        }
+        return connection;
+    }
+
+    // Phương thức addFlower đã có nhưng cần gọi getConnection()
+    // Lưu ý: Tên bảng trong SQL là 'CSDL', bạn có thể cần đổi thành 'Flowers' hoặc tên bảng hoa của bạn.
+    public boolean addFlower(String txtTenHoa, int txtGia, int SoLuong, Date ngayNhap,
+                             String mauSac, String loaiSanPham, String tenFileAnh) {
+        String sql = "INSERT INTO CSDL (txtTenHoa, txtGia, SoLuong, ngayNhap, mauSac, loaiSanPham, tenFileAnh) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, ?)";
+
+        try (PreparedStatement pst = getConnection().prepareStatement(sql)) { // Gọi getConnection()
+            pst.setString(1, txtTenHoa);
+            pst.setInt(2, txtGia);
+            pst.setInt(3, SoLuong);
+            pst.setDate(4, ngayNhap);
+            pst.setString(5, mauSac);
+            pst.setString(6, loaiSanPham);
+            pst.setString(7, tenFileAnh);
+
+            return pst.executeUpdate() > 0;
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi khi thêm hoa: " + e.getMessage(), e);
+            showError("Lỗi khi thêm hoa: " + e.getMessage());
+            return false;
+        }
+    }
+
+    // Phương thức getAllFlowers đã có nhưng cần gọi getConnection()
+    // Lưu ý: Tên bảng trong SQL là 'CSDL', bạn có thể cần đổi thành 'Flowers' hoặc tên bảng hoa của bạn.
+    public List<Flower> getAllFlowers() {
+        List<Flower> flowers = new ArrayList<>();
+        String sql = "SELECT txtTenHoa, txtGia, SoLuong, ngayNhap, mauSac, loaiSanPham, tenFileAnh FROM CSDL";
+
+        try (Statement st = getConnection().createStatement(); // Gọi getConnection()
+             ResultSet rs = st.executeQuery(sql)) {
+
+            while (rs.next()) {
+                flowers.add(new Flower(
+                    rs.getString("txtTenHoa"),
+                    rs.getInt("txtGia"),
+                    rs.getInt("SoLuong"),
+                    rs.getDate("ngayNhap"),
+                    rs.getString("mauSac"),
+                    rs.getString("loaiSanPham"),
+                    rs.getString("tenFileAnh")
+                ));
+            }
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi khi lấy dữ liệu hoa: " + e.getMessage(), e);
+            showError("Lỗi khi lấy dữ liệu hoa: " + e.getMessage());
+        }
+        return flowers;
+    }
+
+    // Phương thức deleteFlower đã có nhưng cần gọi getConnection()
+    // Lưu ý: Tên bảng trong SQL là 'CSDL', bạn có thể cần đổi thành 'Flowers' hoặc tên bảng hoa của bạn.
+    public boolean deleteFlower(String txtTenHoa) {
+        String sql = "DELETE FROM CSDL WHERE txtTenHoa = ?";
+
+        try (PreparedStatement pst = getConnection().prepareStatement(sql)) { // Gọi getConnection()
+            pst.setString(1, txtTenHoa);
+            return pst.executeUpdate() > 0;
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi khi xóa hoa: " + e.getMessage(), e);
+            showError("Lỗi khi xóa hoa: " + e.getMessage());
+            return false;
+        }
+    }
+
+    // --- Phương thức MỚI: getAllOrders (Để khắc phục lỗi `getAllOrders() is undefined`) ---
+    public List<Order> getAllOrders() {
+        List<Order> orders = new ArrayList<>();
+        // Đảm bảo tên bảng 'Orders' và các tên cột khớp với CSDL của bạn
+        String sql = "SELECT order_id, customer_name, phone_number, address, order_date, total_amount, status, flower_name, quantity FROM Orders";
+        try (Connection conn = getConnection(); // Sử dụng getConnection()
+             PreparedStatement stmt = conn.prepareStatement(sql);
+             ResultSet rs = stmt.executeQuery()) {
+
+            while (rs.next()) {
+                orders.add(new Order(
+                    rs.getInt("order_id"),
+                    rs.getString("customer_name"),
+                    rs.getString("phone_number"),
+                    rs.getString("address"),
+                    rs.getDate("order_date"),
+                    rs.getDouble("total_amount"),
+                    rs.getString("status"),
+                    rs.getString("flower_name"), // Cột flower_name
+                    rs.getInt("quantity")       // Cột quantity
+                ));
+            }
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi khi lấy dữ liệu đơn hàng: " + e.getMessage(), e);
+            showError("Lỗi khi lấy dữ liệu đơn hàng: " + e.getMessage());
+        }
+        return orders;
+    }
+
+    // --- Phương thức MỚI: addOrder (Để khắc phục lỗi `addOrder(...) is undefined`) ---
+    public boolean addOrder(String customerName, String phoneNumber, String address, Date orderDate, double totalAmount, String status, String flowerName, int quantity) {
+        // Đảm bảo tên bảng 'Orders' và các tên cột khớp với CSDL của bạn
+        String sql = "INSERT INTO Orders (customer_name, phone_number, address, order_date, total_amount, status, flower_name, quantity) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection conn = getConnection(); // Sử dụng getConnection()
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, customerName);
+            stmt.setString(2, phoneNumber);
+            stmt.setString(3, address);
+            stmt.setDate(4, orderDate);
+            stmt.setDouble(5, totalAmount);
+            stmt.setString(6, status);
+            stmt.setString(7, flowerName); // Cột flower_name
+            stmt.setInt(8, quantity);     // Cột quantity
+
+            int rowsAffected = stmt.executeUpdate();
+            return rowsAffected > 0;
+
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi khi thêm đơn hàng: " + e.getMessage(), e);
+            showError("Lỗi khi thêm đơn hàng: " + e.getMessage());
+            return false;
+        }
+    }
+
+    // --- Phương thức MỚI: deleteOrder (Để khắc phục lỗi `deleteOrder(...) is undefined`) ---
+    public boolean deleteOrder(int orderId) {
+        // Đảm bảo tên bảng 'Orders' và tên cột 'order_id' khớp với CSDL của bạn
+        String sql = "DELETE FROM Orders WHERE order_id = ?";
+        try (Connection conn = getConnection(); // Sử dụng getConnection()
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, orderId);
+
+            int rowsAffected = stmt.executeUpdate();
+            return rowsAffected > 0;
+
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi khi xóa đơn hàng: " + e.getMessage(), e);
+            showError("Lỗi khi xóa đơn hàng: " + e.getMessage());
+            return false;
+        }
+    }
+
+
+    // Phương thức closeConnection đã có nhưng cần đổi tên biến 'conn' thành 'connection'
+    public void closeConnection() {
+        if (connection != null) { // Đổi tên biến
+            try {
+                if (!connection.isClosed()) { // Đổi tên biến
+                    connection.close(); // Đổi tên biến
+                    LOGGER.info("Đã đóng kết nối database.");
+                }
+            } catch (SQLException e) {
+                LOGGER.log(Level.SEVERE, "Lỗi khi đóng kết nối: " + e.getMessage(), e);
+                showError("Lỗi khi đóng kết nối: " + e.getMessage());
+            }
+        }
+    }
+
+    private void showError(String message) {
+        JOptionPane.showMessageDialog(null, message, "Lỗi", JOptionPane.ERROR_MESSAGE);
+        System.err.println(message); // Vẫn giữ System.err.println để ghi log vào console
+    }
+}

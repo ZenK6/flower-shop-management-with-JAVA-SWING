@@ -1,0 +1,18 @@
+package JFrame;
+
+import javax.swing.*;
+import java.awt.*;
+
+public class MenuFrame extends JFrame {
+    public MenuFrame() {
+        setTitle("Menu Tab Mới");
+        setSize(400, 300);
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE); // Chỉ đóng tab này, không thoát toàn bộ app
+
+        // Nội dung tab
+        JLabel label = new JLabel("Chào mừng đến với Menu!", SwingConstants.CENTER);
+        label.setFont(new Font("Arial", Font.BOLD, 16));
+        add(label);
+    }
+}

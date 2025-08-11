@@ -1,0 +1,199 @@
+package JFrame;
+
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JOptionPane;
+
+// Lớp DAO (Data Access Object) quản lý việc tương tác với cơ sở dữ liệu.
+// Lớp này sử dụng mô hình Singleton để chỉ có một kết nối CSDL duy nhất.
+public class DAO {
+    // Biến instance tĩnh để giữ thể hiện duy nhất của lớp DAO (Singleton).
+    private static DAO instance;
+    // Đối tượng kết nối đến cơ sở dữ liệu.
+    private Connection connection;
+
+    // Lớp nội bộ Flower đại diện cho một bông hoa.
+    // Lớp này là static để có thể truy cập mà không cần tạo đối tượng DAO trước.
+    public static class Flower {
+        private String flowerName;   // Tên hoa, đổi từ txtTenHoa để rõ ràng hơn.
+        private int price;           // Giá hoa, đổi từ txtGia.
+        private int quantity;        // Số lượng hoa, đổi từ SoLuong.
+        private Date importDate;     // Ngày nhập hoa, đổi từ ngayNhap.
+        private String color;        // Màu sắc của hoa, đổi từ mauSac.
+        private String productType;  // Loại sản phẩm, đổi từ loaiSanPham.
+
+        // Constructor cho đối tượng Flower.
+        public Flower(String flowerName, int price, int quantity, Date importDate, String color, String productType) {
+            this.flowerName = flowerName;
+            this.price = price;
+            this.quantity = quantity;
+            this.importDate = importDate;
+            this.color = color;
+            this.productType = productType;
+        }
+
+        // Các phương thức getter để truy cập dữ liệu của Flower.
+        public String getFlowerName() { return flowerName; }
+        public int getPrice() { return price; }
+        public int getQuantity() { return quantity; }
+        public Date getImportDate() { return importDate; }
+        public String getColor() { return color; }
+        public String getProductType() { return productType; }
+    }
+
+    // Constructor riêng tư của lớp DAO.
+    // Việc này đảm bảo chỉ có getInstance() mới có thể tạo đối tượng DAO (Singleton Pattern).
+    private DAO() {
+        try {
+            // Đăng ký JDBC Driver cho SQL Server.
+            Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
+
+            // Chuỗi kết nối đến cơ sở dữ liệu SQL Server.
+            String connectionUrl = "jdbc:sqlserver://localhost:1433;" +
+                                 "databaseName=Hoa;" +  // Tên cơ sở dữ liệu của bạn.
+                                 "user=sa;" +           // Tên người dùng CSDL.
+                                 "password=1102;" +     // Mật khẩu CSDL.
+                                 "encrypt=true;" +      // Bắt buộc với các phiên bản SQL Server mới.
+                                 "trustServerCertificate=true"; // Cần thiết nếu không có chứng chỉ SSL.
+
+            // Thiết lập kết nối đến cơ sở dữ liệu.
+            this.connection = DriverManager.getConnection(connectionUrl);
+
+            // Kiểm tra xem kết nối có thành công hay không.
+            if (this.connection != null) {
+                System.out.println("Kết nối thành công đến database: " + this.connection.getCatalog());
+            }
+        } catch (ClassNotFoundException e) {
+            // Xử lý lỗi nếu không tìm thấy JDBC Driver.
+            showError("Không tìm thấy JDBC Driver: " + e.getMessage());
+            e.printStackTrace(); // In chi tiết lỗi ra console để gỡ lỗi.
+        } catch (SQLException e) {
+            // Xử lý lỗi nếu kết nối CSDL thất bại.
+            showError("Kết nối CSDL thất bại: " + e.getMessage());
+            e.printStackTrace(); // In chi tiết lỗi ra console để gỡ lỗi.
+        }
+    }
+
+    // Phương thức tĩnh để lấy thể hiện duy nhất của lớp DAO.
+    // Đây là điểm truy cập chính để sử dụng DAO.
+    public static DAO getInstance() {
+        // Kiểm tra xem instance đã được tạo chưa.
+        if (instance == null) {
+            // Sử dụng synchronized để đảm bảo chỉ có một luồng được tạo instance duy nhất (thread-safe).
+            synchronized (DAO.class) {
+                // Kiểm tra lại sau khi vào synchronized block để tránh tạo nhiều instance trong môi trường đa luồng.
+                if (instance == null) {
+                    instance = new DAO();
+                }
+            }
+        }
+        return instance;
+    }
+
+    // Phương thức thêm một bông hoa mới vào cơ sở dữ liệu.
+    // Trả về true nếu thêm thành công, false nếu có lỗi.
+    public boolean addFlower(String flowerName, int price, int quantity, Date importDate, String color, String productType) {
+        // Câu lệnh SQL INSERT để thêm dữ liệu vào bảng CSDL.
+        // Tên các cột (txtTenHoa, txtGia, ...) phải khớp với tên cột trong database của bạn.
+        String sql = "INSERT INTO CSDL (txtTenHoa, txtGia, SoLuong, ngayNhap, mauSac, loaiSanPham) VALUES (?, ?, ?, ?, ?, ?)";
+
+        // Sử dụng try-with-resources để đảm bảo PreparedStatement được đóng tự động sau khi sử dụng.
+        try (PreparedStatement pst = this.connection.prepareStatement(sql)) {
+            // Thiết lập các tham số cho câu lệnh SQL.
+            pst.setString(1, flowerName);
+            pst.setInt(2, price);
+            pst.setInt(3, quantity);
+            pst.setDate(4, importDate);
+            pst.setString(5, color);
+            pst.setString(6, productType);
+
+            // Thực thi câu lệnh INSERT và trả về true nếu có ít nhất một hàng bị ảnh hưởng.
+            return pst.executeUpdate() > 0;
+        } catch (SQLException e) {
+            // Hiển thị lỗi nếu thêm hoa thất bại.
+            showError("Lỗi khi thêm hoa: " + e.getMessage());
+            e.printStackTrace(); // In chi tiết lỗi ra console.
+            return false;
+        }
+    }
+
+    // Phương thức lấy tất cả các bông hoa từ cơ sở dữ liệu.
+    // Trả về một danh sách các đối tượng Flower.
+    public List<Flower> getAllFlowers() {
+        List<Flower> flowers = new ArrayList<>(); // Tạo một danh sách rỗng để chứa các đối tượng Flower.
+        // Câu lệnh SQL SELECT để lấy tất cả dữ liệu từ bảng CSDL.
+        // Tên các cột (txtTenHoa, txtGia, ...) phải khớp với tên cột trong database của bạn.
+        String sql = "SELECT txtTenHoa, txtGia, SoLuong, ngayNhap, mauSac, loaiSanPham FROM CSDL";
+
+        // Sử dụng try-with-resources để đảm bảo Statement và ResultSet được đóng tự động.
+        try (Statement st = this.connection.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+
+            // Duyệt qua từng hàng trong ResultSet.
+            while (rs.next()) {
+                // Tạo một đối tượng Flower mới từ dữ liệu của hàng hiện tại.
+                flowers.add(new Flower(
+                    rs.getString("txtTenHoa"),    // Lấy tên hoa.
+                    rs.getInt("txtGia"),          // Lấy giá hoa.
+                    rs.getInt("SoLuong"),         // Lấy số lượng hoa.
+                    rs.getDate("ngayNhap"),       // Lấy ngày nhập hoa.
+                    rs.getString("mauSac"),       // Lấy màu sắc hoa.
+                    rs.getString("loaiSanPham")   // Lấy loại sản phẩm hoa.
+                ));
+            }
+        } catch (SQLException e) {
+            // Hiển thị lỗi nếu không lấy được dữ liệu hoa.
+            showError("Lỗi khi lấy dữ liệu hoa: " + e.getMessage());
+            e.printStackTrace(); // In chi tiết lỗi ra console.
+        }
+        return flowers; // Trả về danh sách hoa.
+    }
+
+    // Phương thức xóa một bông hoa khỏi cơ sở dữ liệu dựa trên tên hoa.
+    // Trả về true nếu xóa thành công, false nếu có lỗi.
+    public boolean deleteFlower(String flowerName) {
+        // Câu lệnh SQL DELETE để xóa dữ liệu từ bảng CSDL.
+        String sql = "DELETE FROM CSDL WHERE txtTenHoa = ?";
+
+        try (PreparedStatement pst = this.connection.prepareStatement(sql)) {
+            // Thiết lập tham số tên hoa cho câu lệnh SQL.
+            pst.setString(1, flowerName);
+            // Thực thi câu lệnh DELETE và trả về true nếu có ít nhất một hàng bị ảnh hưởng.
+            return pst.executeUpdate() > 0;
+        } catch (SQLException e) {
+            // Hiển thị lỗi nếu xóa hoa thất bại.
+            showError("Lỗi khi xóa hoa: " + e.getMessage());
+            e.printStackTrace(); // In chi tiết lỗi ra console.
+            return false;
+        }
+    }
+
+    // Phương thức lấy đối tượng Connection hiện tại.
+    // Nên hạn chế sử dụng trực tiếp Connection từ bên ngoài DAO.
+    public Connection getConnection() {
+        return this.connection;
+    }
+
+    // Phương thức đóng kết nối đến cơ sở dữ liệu.
+    // Nên gọi phương thức này khi ứng dụng kết thúc để giải phóng tài nguyên.
+    public void closeConnection() {
+        try {
+            // Kiểm tra xem kết nối có tồn tại và chưa đóng không.
+            if (this.connection != null && !this.connection.isClosed()) {
+                this.connection.close(); // Đóng kết nối.
+                System.out.println("Đã đóng kết nối database.");
+            }
+        } catch (SQLException e) {
+            // Hiển thị lỗi nếu có vấn đề khi đóng kết nối.
+            showError("Lỗi khi đóng kết nối: " + e.getMessage());
+            e.printStackTrace(); // In chi tiết lỗi ra console.
+        }
+    }
+
+    // Phương thức trợ giúp để hiển thị hộp thoại lỗi và in ra console.
+    private void showError(String message) {
+        JOptionPane.showMessageDialog(null, message, "Lỗi", JOptionPane.ERROR_MESSAGE);
+        System.err.println(message); // In ra System.err để phân biệt với System.out.
+    }
+}

@@ -1,0 +1,68 @@
+// File: JFrame/InfoFrame.java
+package JFrame;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import javax.imageio.ImageIO;
+
+public class InfoFrame extends JFrame {
+
+    private BufferedImage backgroundImage;
+    private static final Color BACKGROUND_COLOR = new Color(255, 240, 245); // MistyRose - Nền nhẹ nhàng
+
+    public InfoFrame() {
+        setupFrame();
+        setupBackground(); // Đặt ảnh nền cho InfoFrame
+        addInfoPanel(); // Thêm Info JPanel vào InfoFrame
+    }
+
+    private void setupFrame() {
+        setTitle("QUẢN LÝ THÔNG TIN HOA"); // Tiêu đề riêng cho InfoFrame
+        setSize(1200, 750); // Kích thước cửa sổ
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE); // Thoát ứng dụng khi đóng
+        setLocationRelativeTo(null); // Hiển thị ở giữa màn hình
+    }
+
+    private void setupBackground() {
+        try {
+            backgroundImage = ImageIO.read(new File("resources/images/background.jpg"));
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Không tìm thấy ảnh nền: resources/images/background.jpg", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            System.err.println("Lỗi tải ảnh nền: " + e.getMessage());
+        }
+
+        JPanel backgroundPanel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                if (backgroundImage != null) {
+                    g.drawImage(backgroundImage, 0, 0, getWidth(), getHeight(), this);
+                } else {
+                    g.setColor(BACKGROUND_COLOR);
+                    g.fillRect(0, 0, getWidth(), getHeight());
+                }
+            }
+        };
+        backgroundPanel.setLayout(new BorderLayout()); // Layout cho backgroundPanel
+        setContentPane(backgroundPanel); // Đặt backgroundPanel làm content pane
+    }
+
+    private void addInfoPanel() {
+        Info infoPanel = new Info(); // Tạo instance của JPanel Info
+        // infoPanel.setOpaque(false); // Đã đặt trong Info.java
+        ((JPanel)getContentPane()).add(infoPanel, BorderLayout.CENTER); // Thêm Info panel vào InfoFrame
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            new InfoFrame().setVisible(true);
+        });
+    }
+}

@@ -1,0 +1,699 @@
+// File: JFrame/FinancePanel.java
+package JFrame;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
+import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.sql.Date;
+import java.sql.SQLException;
+import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.Locale;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+public class FinancePanel extends JPanel {
+
+    private static final Logger LOGGER = Logger.getLogger(FinancePanel.class.getName());
+    private DAO dao;
+
+    // UI Components for Income
+    private JTable incomeTable;
+    private DefaultTableModel incomeModel;
+    private JTextField txtIncomeDesc, txtIncomeAmount, txtIncomeDate;
+    private JComboBox<String> comboIncomeSource;
+    private JButton btnAddIncome, btnUpdateIncome, btnDeleteIncome, btnClearIncome;
+
+    // UI Components for Expense
+    private JTable expenseTable;
+    private DefaultTableModel expenseModel;
+    private JTextField txtExpenseDesc, txtExpenseAmount, txtExpenseDate;
+    private JComboBox<String> comboExpenseCategory;
+    private JButton btnAddExpense, btnUpdateExpense, btnDeleteExpense, btnClearExpense;
+
+    // Summary Labels
+    private JLabel lblTotalIncomes, lblTotalExpenses, lblNetProfit;
+
+    // Colors (consistent with Info and Order frames)
+    private static final Color PRIMARY_COLOR = new Color(255, 105, 180); // HotPink
+    private static final Color ACCENT_COLOR = new Color(255, 220, 230);  // Light Pink
+    private static final Color BACKGROUND_COLOR = new Color(255, 240, 245); // MistyRose
+    private static final Color TEXT_COLOR = new Color(80, 0, 40); // Darker text for contrast
+    private static final Color TABLE_HEADER_COLOR = new Color(200, 50, 120); // Darker Pink
+    private static final Color BUTTON_COLOR = new Color(255, 50, 150); // Medium Pink
+    private static final Color ACTION_BUTTON_TEXT_COLOR = new Color(50, 50, 50); // Dark Gray for action buttons
+
+    // For currency formatting
+    private static final NumberFormat CURRENCY_FORMAT = NumberFormat.getCurrencyInstance(new Locale("vi", "VN"));
+
+    public FinancePanel() {
+        dao = DAO.getInstance();
+        initializeUI();
+        loadIncomeData();
+        loadExpenseData();
+        updateSummary();
+    }
+
+    private void initializeUI() {
+        setLayout(new BorderLayout(15, 15));
+        setOpaque(false);
+        setBackground(BACKGROUND_COLOR); // Set background for the panel
+        setBorder(new EmptyBorder(15, 15, 15, 15));
+
+        // --- Header Panel ---
+        JPanel headerPanel = new JPanel(new BorderLayout());
+        headerPanel.setBackground(PRIMARY_COLOR);
+        headerPanel.setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 20));
+
+        JLabel titleLabel = new JLabel("QUẢN LÝ THU CHI", SwingConstants.CENTER);
+        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 30));
+        titleLabel.setForeground(Color.WHITE);
+        headerPanel.add(titleLabel, BorderLayout.CENTER);
+
+        // Nút Menu (quay lại MenuFrame)
+        JButton btnMenu = createStyledButton("Menu", () -> {
+            Window window = SwingUtilities.getWindowAncestor(this);
+            if (window instanceof JFrame) {
+                ((JFrame) window).dispose();
+            }
+            new MenuFrame().setVisible(true);
+        }, Color.WHITE); // Menu button text color
+        headerPanel.add(btnMenu, BorderLayout.WEST);
+
+        add(headerPanel, BorderLayout.NORTH);
+
+        // --- Main Content Area (Vertical Split) ---
+        // SỬA ĐỔI CHÍNH Ở ĐÂY: Dùng VERTICAL_SPLIT
+        JSplitPane splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT);
+        splitPane.setResizeWeight(0.5); // Divide space equally
+        splitPane.setOpaque(false);
+        splitPane.setBorder(null); // Remove default border
+
+        splitPane.setTopComponent(createIncomePanel());
+        splitPane.setBottomComponent(createExpensePanel());
+
+        add(splitPane, BorderLayout.CENTER);
+
+        // --- Summary Panel ---
+        JPanel summaryPanel = new JPanel(new GridLayout(1, 3, 20, 0));
+        summaryPanel.setOpaque(false);
+        summaryPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
+
+        lblTotalIncomes = createSummaryLabel("Tổng Thu:");
+        lblTotalExpenses = createSummaryLabel("Tổng Chi:");
+        lblNetProfit = createSummaryLabel("Lợi Nhuận:");
+
+        summaryPanel.add(lblTotalIncomes);
+        summaryPanel.add(lblTotalExpenses);
+        summaryPanel.add(lblNetProfit);
+
+        add(summaryPanel, BorderLayout.SOUTH);
+    }
+
+    private JLabel createSummaryLabel(String prefix) {
+        JLabel label = new JLabel(prefix + " 0 VNĐ", SwingConstants.CENTER);
+        label.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        label.setForeground(TEXT_COLOR);
+        label.setBackground(ACCENT_COLOR.brighter());
+        label.setOpaque(true);
+        label.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(PRIMARY_COLOR.darker(), 1),
+            BorderFactory.createEmptyBorder(10, 5, 10, 5)
+        ));
+        return label;
+    }
+
+    private JPanel createIncomePanel() {
+        JPanel incomePanel = new JPanel(new BorderLayout(10, 10)); // Giữ BorderLayout
+        incomePanel.setOpaque(false);
+        incomePanel.setBorder(BorderFactory.createTitledBorder(BorderFactory.createLineBorder(PRIMARY_COLOR, 1),
+                                                               "QUẢN LÝ THU",
+                                                               0, 0,
+                                                               new Font("Segoe UI", Font.BOLD, 16),
+                                                               TEXT_COLOR));
+
+        // Income Form and Buttons will be in a combined panel at NORTH
+        JPanel incomeControlsPanel = new JPanel(new BorderLayout(5, 5));
+        incomeControlsPanel.setOpaque(false);
+
+        // Income Form
+        JPanel incomeFormPanel = new JPanel(new GridBagLayout());
+        incomeFormPanel.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(5, 5, 5, 5);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        int row = 0;
+        incomeFormPanel.add(createLabel("Mô tả:"), gbc(0, row));
+        txtIncomeDesc = createTextField(20);
+        incomeFormPanel.add(txtIncomeDesc, gbc(1, row++));
+
+        incomeFormPanel.add(createLabel("Số tiền:"), gbc(0, row));
+        txtIncomeAmount = createTextField(20);
+        incomeFormPanel.add(txtIncomeAmount, gbc(1, row++));
+
+        incomeFormPanel.add(createLabel("Ngày (yyyy-MM-dd):"), gbc(0, row));
+        txtIncomeDate = createTextField(20);
+        txtIncomeDate.setText(LocalDate.now().toString()); // Default to today
+        incomeFormPanel.add(txtIncomeDate, gbc(1, row++));
+
+        incomeFormPanel.add(createLabel("Nguồn:"), gbc(0, row));
+        comboIncomeSource = new JComboBox<>(new String[]{"Sale", "Other", "Refund"});
+        styleComboBox(comboIncomeSource);
+        incomeFormPanel.add(comboIncomeSource, gbc(1, row++));
+
+        incomeControlsPanel.add(incomeFormPanel, BorderLayout.CENTER); // Form takes center of control panel
+
+        // Income Buttons
+        JPanel incomeButtonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 5));
+        incomeButtonPanel.setOpaque(false);
+        btnAddIncome = createStyledButton("Thêm", this::addIncome, ACTION_BUTTON_TEXT_COLOR);
+        btnUpdateIncome = createStyledButton("Cập Nhật", this::updateIncome, ACTION_BUTTON_TEXT_COLOR);
+        btnDeleteIncome = createStyledButton("Xóa", this::deleteIncome, ACTION_BUTTON_TEXT_COLOR);
+        btnClearIncome = createStyledButton("Làm Mới", this::clearIncomeFields, ACTION_BUTTON_TEXT_COLOR);
+        incomeButtonPanel.add(btnAddIncome);
+        incomeButtonPanel.add(btnUpdateIncome);
+        incomeButtonPanel.add(btnDeleteIncome);
+        incomeButtonPanel.add(btnClearIncome);
+
+        incomeControlsPanel.add(incomeButtonPanel, BorderLayout.SOUTH); // Buttons below the form
+
+        incomePanel.add(incomeControlsPanel, BorderLayout.NORTH); // Controls at the top of Income Panel
+        incomePanel.add(createIncomeTable(), BorderLayout.CENTER); // Table takes remaining center space
+
+        return incomePanel;
+    }
+
+    private JPanel createIncomeTable() {
+        incomeModel = new DefaultTableModel(new Object[]{"ID", "MÔ TẢ", "SỐ TIỀN", "NGÀY", "NGUỒN"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        incomeTable = new JTable(incomeModel);
+        setupTable(incomeTable);
+        incomeTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                int selectedRow = incomeTable.getSelectedRow();
+                if (selectedRow >= 0) {
+                    txtIncomeDesc.setText(incomeModel.getValueAt(selectedRow, 1).toString());
+                    txtIncomeAmount.setText(incomeModel.getValueAt(selectedRow, 2).toString());
+                    txtIncomeDate.setText(incomeModel.getValueAt(selectedRow, 3).toString());
+                    comboIncomeSource.setSelectedItem(incomeModel.getValueAt(selectedRow, 4).toString());
+                }
+            }
+        });
+        return new JPanel(new BorderLayout()) {
+            {
+                setOpaque(false);
+                add(new JScrollPane(incomeTable));
+            }
+        };
+    }
+
+    private JPanel createExpensePanel() {
+        JPanel expensePanel = new JPanel(new BorderLayout(10, 10)); // Giữ BorderLayout
+        expensePanel.setOpaque(false);
+        expensePanel.setBorder(BorderFactory.createTitledBorder(BorderFactory.createLineBorder(PRIMARY_COLOR, 1),
+                                                                "QUẢN LÝ CHI",
+                                                                0, 0,
+                                                                new Font("Segoe UI", Font.BOLD, 16),
+                                                                TEXT_COLOR));
+
+        // Expense Form and Buttons will be in a combined panel at NORTH
+        JPanel expenseControlsPanel = new JPanel(new BorderLayout(5, 5));
+        expenseControlsPanel.setOpaque(false);
+
+        // Expense Form
+        JPanel expenseFormPanel = new JPanel(new GridBagLayout());
+        expenseFormPanel.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(5, 5, 5, 5);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        int row = 0;
+        expenseFormPanel.add(createLabel("Mô tả:"), gbc(0, row));
+        txtExpenseDesc = createTextField(20);
+        expenseFormPanel.add(txtExpenseDesc, gbc(1, row++));
+
+        expenseFormPanel.add(createLabel("Số tiền:"), gbc(0, row));
+        txtExpenseAmount = createTextField(20);
+        expenseFormPanel.add(txtExpenseAmount, gbc(1, row++));
+
+        expenseFormPanel.add(createLabel("Ngày (yyyy-MM-dd):"), gbc(0, row));
+        txtExpenseDate = createTextField(20);
+        txtExpenseDate.setText(LocalDate.now().toString()); // Default to today
+        expenseFormPanel.add(txtExpenseDate, gbc(1, row++));
+
+        expenseFormPanel.add(createLabel("Danh mục:"), gbc(0, row));
+        comboExpenseCategory = new JComboBox<>(new String[]{"Nhap_hang", "Luong_nhan_vien", "Van_hanh", "Marketing", "Other"});
+        styleComboBox(comboExpenseCategory);
+        expenseFormPanel.add(comboExpenseCategory, gbc(1, row++));
+
+        expenseControlsPanel.add(expenseFormPanel, BorderLayout.CENTER); // Form takes center of control panel
+
+        // Expense Buttons
+        JPanel expenseButtonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 5));
+        expenseButtonPanel.setOpaque(false);
+        btnAddExpense = createStyledButton("Thêm", this::addExpense, ACTION_BUTTON_TEXT_COLOR);
+        btnUpdateExpense = createStyledButton("Cập Nhật", this::updateExpense, ACTION_BUTTON_TEXT_COLOR);
+        btnDeleteExpense = createStyledButton("Xóa", this::deleteExpense, ACTION_BUTTON_TEXT_COLOR);
+        btnClearExpense = createStyledButton("Làm Mới", this::clearExpenseFields, ACTION_BUTTON_TEXT_COLOR);
+        expenseButtonPanel.add(btnAddExpense);
+        expenseButtonPanel.add(btnUpdateExpense);
+        expenseButtonPanel.add(btnDeleteExpense);
+        expenseButtonPanel.add(btnClearExpense);
+
+        expenseControlsPanel.add(expenseButtonPanel, BorderLayout.SOUTH); // Buttons below the form
+
+        expensePanel.add(expenseControlsPanel, BorderLayout.NORTH); // Controls at the top of Expense Panel
+        expensePanel.add(createExpenseTable(), BorderLayout.CENTER); // Table takes remaining center space
+
+        return expensePanel;
+    }
+
+    private JPanel createExpenseTable() {
+        expenseModel = new DefaultTableModel(new Object[]{"ID", "MÔ TẢ", "SỐ TIỀN", "NGÀY", "DANH MỤC"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        expenseTable = new JTable(expenseModel);
+        setupTable(expenseTable);
+        expenseTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                int selectedRow = expenseTable.getSelectedRow();
+                if (selectedRow >= 0) {
+                    txtExpenseDesc.setText(expenseModel.getValueAt(selectedRow, 1).toString());
+                    txtExpenseAmount.setText(expenseModel.getValueAt(selectedRow, 2).toString());
+                    txtExpenseDate.setText(expenseModel.getValueAt(selectedRow, 3).toString());
+                    comboExpenseCategory.setSelectedItem(expenseModel.getValueAt(selectedRow, 4).toString());
+                }
+            }
+        });
+        return new JPanel(new BorderLayout()) {
+            {
+                setOpaque(false);
+                add(new JScrollPane(expenseTable));
+            }
+        };
+    }
+
+    private JLabel createLabel(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(new Font("Arial", Font.BOLD, 14));
+        label.setForeground(TEXT_COLOR);
+        return label;
+    }
+
+    private JTextField createTextField(int columns) {
+        JTextField textField = new JTextField(columns);
+        textField.setFont(new Font("Arial", Font.PLAIN, 14));
+        textField.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(PRIMARY_COLOR.brighter(), 2),
+            BorderFactory.createEmptyBorder(5, 10, 5, 10)
+        ));
+        textField.setBackground(Color.WHITE);
+        textField.setForeground(TEXT_COLOR);
+        return textField;
+    }
+
+    private <T> void styleComboBox(JComboBox<T> comboBox) {
+        comboBox.setFont(new Font("Arial", Font.PLAIN, 14));
+        comboBox.setBackground(Color.WHITE);
+        comboBox.setForeground(TEXT_COLOR);
+        comboBox.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(PRIMARY_COLOR.brighter(), 2),
+            BorderFactory.createEmptyBorder(5, 10, 5, 10)
+        ));
+    }
+
+    private GridBagConstraints gbc(int gridx, int gridy) {
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = gridx;
+        gbc.gridy = gridy;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(5, 5, 5, 5);
+        return gbc;
+    }
+
+    private JButton createStyledButton(String text, Runnable action, Color textColor) {
+        JButton btn = new JButton(text);
+        btn.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        btn.setBackground(BUTTON_COLOR);
+        btn.setForeground(textColor);
+        btn.setFocusPainted(false);
+        btn.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BUTTON_COLOR.darker(), 1),
+                BorderFactory.createEmptyBorder(8, 15, 8, 15)
+        ));
+        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btn.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                btn.setBackground(BUTTON_COLOR.darker());
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                btn.setBackground(BUTTON_COLOR);
+            }
+        });
+        btn.addActionListener(e -> action.run());
+        return btn;
+    }
+
+    private void setupTable(JTable table) {
+        table.setRowHeight(30);
+        table.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        table.setSelectionBackground(ACCENT_COLOR.brighter());
+        table.setSelectionForeground(TEXT_COLOR);
+        table.setGridColor(new Color(220, 220, 220));
+        table.setFillsViewportHeight(true);
+
+        JTableHeader header = table.getTableHeader();
+        header.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        header.setBackground(TABLE_HEADER_COLOR);
+        header.setForeground(Color.WHITE);
+        header.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                                                           boolean isSelected, boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
+                setHorizontalAlignment(SwingConstants.CENTER);
+                return this;
+            }
+        });
+    }
+
+    // --- Income Methods ---
+    private void loadIncomeData() {
+        incomeModel.setRowCount(0);
+        try {
+            List<DAO.Income> incomes = dao.getAllIncomes();
+            for (DAO.Income income : incomes) {
+                incomeModel.addRow(new Object[]{
+                    income.getIncomeId(),
+                    income.getDescription(),
+                    income.getAmount(),
+                    income.getIncomeDate(),
+                    income.getSource()
+                });
+            }
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi khi tải dữ liệu thu: " + e.getMessage(), e);
+            JOptionPane.showMessageDialog(this, "Lỗi khi tải dữ liệu thu từ CSDL: " + e.getMessage(), "Lỗi Database", JOptionPane.ERROR_MESSAGE);
+        }
+        updateSummary();
+    }
+
+    private void addIncome() {
+        String description = txtIncomeDesc.getText().trim();
+        String amountStr = txtIncomeAmount.getText().trim();
+        String dateStr = txtIncomeDate.getText().trim();
+        String source = (String) comboIncomeSource.getSelectedItem();
+
+        if (description.isEmpty() || amountStr.isEmpty() || dateStr.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ thông tin thu nhập.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        try {
+            double amount = Double.parseDouble(amountStr);
+            if (amount <= 0) {
+                JOptionPane.showMessageDialog(this, "Số tiền phải lớn hơn 0.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            Date incomeDate = Date.valueOf(dateStr);
+
+            if (dao.addIncome(description, amount, incomeDate, source)) {
+                JOptionPane.showMessageDialog(this, "Thêm khoản thu thành công!");
+                clearIncomeFields();
+                loadIncomeData();
+            } else {
+                JOptionPane.showMessageDialog(this, "Thêm khoản thu thất bại.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Số tiền không hợp lệ. Vui lòng nhập số.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        } catch (DateTimeParseException e) {
+            JOptionPane.showMessageDialog(this, "Ngày không hợp lệ. Vui lòng nhập theo định dạng yyyy-MM-dd.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi SQL khi thêm khoản thu: " + e.getMessage(), e);
+            JOptionPane.showMessageDialog(this, "Lỗi database khi thêm khoản thu: " + e.getMessage(), "Lỗi Hệ thống", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void updateIncome() {
+        int selectedRow = incomeTable.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn một khoản thu để cập nhật.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        int incomeId = (int) incomeModel.getValueAt(selectedRow, 0);
+        String description = txtIncomeDesc.getText().trim();
+        String amountStr = txtIncomeAmount.getText().trim();
+        String dateStr = txtIncomeDate.getText().trim();
+        String source = (String) comboIncomeSource.getSelectedItem();
+
+        if (description.isEmpty() || amountStr.isEmpty() || dateStr.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ thông tin thu nhập.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        try {
+            double amount = Double.parseDouble(amountStr);
+            if (amount <= 0) {
+                JOptionPane.showMessageDialog(this, "Số tiền phải lớn hơn 0.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            Date incomeDate = Date.valueOf(dateStr);
+
+            if (dao.updateIncome(incomeId, description, amount, incomeDate, source)) {
+                JOptionPane.showMessageDialog(this, "Cập nhật khoản thu thành công!");
+                clearIncomeFields();
+                loadIncomeData();
+            } else {
+                JOptionPane.showMessageDialog(this, "Cập nhật khoản thu thất bại.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Số tiền không hợp lệ. Vui lòng nhập số.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        } catch (DateTimeParseException e) {
+            JOptionPane.showMessageDialog(this, "Ngày không hợp lệ. Vui lòng nhập theo định dạng yyyy-MM-dd.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi SQL khi cập nhật khoản thu: " + e.getMessage(), e);
+            JOptionPane.showMessageDialog(this, "Lỗi database khi cập nhật khoản thu: " + e.getMessage(), "Lỗi Hệ thống", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void deleteIncome() {
+        int selectedRow = incomeTable.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn một khoản thu để xóa.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        int incomeId = (int) incomeModel.getValueAt(selectedRow, 0);
+        String description = (String) incomeModel.getValueAt(selectedRow, 1);
+
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Bạn có chắc chắn muốn xóa khoản thu '" + description + "' (ID: " + incomeId + ") không?",
+                "Xác nhận xóa", JOptionPane.YES_NO_OPTION);
+
+        if (confirm == JOptionPane.YES_OPTION) {
+            try {
+                if (dao.deleteIncome(incomeId)) {
+                    JOptionPane.showMessageDialog(this, "Xóa khoản thu thành công!");
+                    clearIncomeFields();
+                    loadIncomeData();
+                } else {
+                    JOptionPane.showMessageDialog(this, "Xóa khoản thu thất bại.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+                }
+            } catch (SQLException e) {
+                LOGGER.log(Level.SEVERE, "Lỗi SQL khi xóa khoản thu: " + e.getMessage(), e);
+                JOptionPane.showMessageDialog(this, "Lỗi database khi xóa khoản thu: " + e.getMessage(), "Lỗi Hệ thống", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    private void clearIncomeFields() {
+        txtIncomeDesc.setText("");
+        txtIncomeAmount.setText("");
+        txtIncomeDate.setText(LocalDate.now().toString());
+        comboIncomeSource.setSelectedIndex(0);
+        incomeTable.clearSelection();
+    }
+
+    // --- Expense Methods ---
+    private void loadExpenseData() {
+        expenseModel.setRowCount(0);
+        try {
+            List<DAO.Expense> expenses = dao.getAllExpenses();
+            for (DAO.Expense expense : expenses) {
+                expenseModel.addRow(new Object[]{
+                    expense.getExpenseId(),
+                    expense.getDescription(),
+                    expense.getAmount(),
+                    expense.getExpenseDate(),
+                    expense.getCategory()
+                });
+            }
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi khi tải dữ liệu chi: " + e.getMessage(), e);
+            JOptionPane.showMessageDialog(this, "Lỗi khi tải dữ liệu chi từ CSDL: " + e.getMessage(), "Lỗi Database", JOptionPane.ERROR_MESSAGE);
+        }
+        updateSummary();
+    }
+
+    private void addExpense() {
+        String description = txtExpenseDesc.getText().trim();
+        String amountStr = txtExpenseAmount.getText().trim();
+        String dateStr = txtExpenseDate.getText().trim();
+        String category = (String) comboExpenseCategory.getSelectedItem();
+
+        if (description.isEmpty() || amountStr.isEmpty() || dateStr.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ thông tin chi tiêu.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        try {
+            double amount = Double.parseDouble(amountStr);
+            if (amount <= 0) {
+                JOptionPane.showMessageDialog(this, "Số tiền phải lớn hơn 0.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            Date expenseDate = Date.valueOf(dateStr);
+
+            if (dao.addExpense(description, amount, expenseDate, category)) {
+                JOptionPane.showMessageDialog(this, "Thêm khoản chi thành công!");
+                clearExpenseFields();
+                loadExpenseData();
+            } else {
+                JOptionPane.showMessageDialog(this, "Thêm khoản chi thất bại.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Số tiền không hợp lệ. Vui lòng nhập số.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        } catch (DateTimeParseException e) {
+            JOptionPane.showMessageDialog(this, "Ngày không hợp lệ. Vui lòng nhập theo định dạng yyyy-MM-dd.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi SQL khi thêm khoản chi: " + e.getMessage(), e);
+            JOptionPane.showMessageDialog(this, "Lỗi database khi thêm khoản chi: " + e.getMessage(), "Lỗi Hệ thống", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void updateExpense() {
+        int selectedRow = expenseTable.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn một khoản chi để cập nhật.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        int expenseId = (int) expenseModel.getValueAt(selectedRow, 0);
+        String description = txtExpenseDesc.getText().trim();
+        String amountStr = txtExpenseAmount.getText().trim();
+        String dateStr = txtExpenseDate.getText().trim();
+        String category = (String) comboExpenseCategory.getSelectedItem();
+
+        if (description.isEmpty() || amountStr.isEmpty() || dateStr.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ thông tin chi tiêu.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        try {
+            double amount = Double.parseDouble(amountStr);
+            if (amount <= 0) {
+                JOptionPane.showMessageDialog(this, "Số tiền phải lớn hơn 0.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            Date expenseDate = Date.valueOf(dateStr);
+
+            if (dao.updateExpense(expenseId, description, amount, expenseDate, category)) {
+                JOptionPane.showMessageDialog(this, "Cập nhật khoản chi thành công!");
+                clearExpenseFields();
+                loadExpenseData();
+            } else {
+                JOptionPane.showMessageDialog(this, "Cập nhật khoản chi thất bại.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Số tiền không hợp lệ. Vui lòng nhập số.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        } catch (DateTimeParseException e) {
+            JOptionPane.showMessageDialog(this, "Ngày không hợp lệ. Vui lòng nhập theo định dạng yyyy-MM-dd.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi SQL khi cập nhật khoản chi: " + e.getMessage(), e);
+            JOptionPane.showMessageDialog(this, "Lỗi database khi cập nhật khoản chi: " + e.getMessage(), "Lỗi Hệ thống", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void deleteExpense() {
+        int selectedRow = expenseTable.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn một khoản chi để xóa.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        int expenseId = (int) expenseModel.getValueAt(selectedRow, 0);
+        String description = (String) expenseModel.getValueAt(selectedRow, 1);
+
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Bạn có chắc chắn muốn xóa khoản chi '" + description + "' (ID: " + expenseId + ") không?",
+                "Xác nhận xóa", JOptionPane.YES_NO_OPTION);
+
+        if (confirm == JOptionPane.YES_OPTION) {
+            try {
+                if (dao.deleteExpense(expenseId)) {
+                    JOptionPane.showMessageDialog(this, "Xóa khoản chi thành công!");
+                    clearExpenseFields();
+                    loadExpenseData();
+                } else {
+                    JOptionPane.showMessageDialog(this, "Xóa khoản chi thất bại.", "Lỗi", JOptionPane.ERROR_MESSAGE);
+                }
+            } catch (SQLException e) {
+                LOGGER.log(Level.SEVERE, "Lỗi SQL khi xóa khoản chi: " + e.getMessage(), e);
+                JOptionPane.showMessageDialog(this, "Lỗi database khi xóa khoản chi: " + e.getMessage(), "Lỗi Hệ thống", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    private void clearExpenseFields() {
+        txtExpenseDesc.setText("");
+        txtExpenseAmount.setText("");
+        txtExpenseDate.setText(LocalDate.now().toString());
+        comboExpenseCategory.setSelectedIndex(0);
+        expenseTable.clearSelection();
+    }
+
+    private void updateSummary() {
+        try {
+            double totalIncomes = dao.getTotalIncomes();
+            double totalExpenses = dao.getTotalExpenses();
+            double netProfit = dao.getNetProfit();
+
+            lblTotalIncomes.setText("Tổng Thu: " + CURRENCY_FORMAT.format(totalIncomes));
+            lblTotalExpenses.setText("Tổng Chi: " + CURRENCY_FORMAT.format(totalExpenses));
+            lblNetProfit.setText("Lợi Nhuận: " + CURRENCY_FORMAT.format(netProfit));
+
+            if (netProfit < 0) {
+                lblNetProfit.setForeground(Color.RED);
+            } else {
+                lblNetProfit.setForeground(TEXT_COLOR);
+            }
+
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Lỗi khi cập nhật tổng kết tài chính: " + e.getMessage(), e);
+            // Có thể không hiển thị JOptionPane ở đây để tránh làm phiền người dùng quá nhiều
+        }
+    }
+}
